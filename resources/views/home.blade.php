@@ -17,11 +17,6 @@
             </a>
             <a href="#" class="btn btn-ghost">Lihat bestseller</a>
         </div>
-        <div class="hero-proof">
-            <span>4.9/5 dari 2K+ pembeli</span>
-            <i></i>
-            <span>30+ titik pemeriksaan</span>
-        </div>
     </div>
     <div class="hero-media">
         <div class="glass-card">
