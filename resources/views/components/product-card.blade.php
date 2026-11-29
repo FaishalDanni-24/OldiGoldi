@@ -19,7 +19,6 @@
     <div class="product-body">
         <div class="product-meta">
             <span class="cat">{{ $product['cat'] }}</span>
-            <span class="rating">&#9733; {{ $product['rating'] }}</span>
         </div>
         <h3>{{ $product['name'] }}</h3>
         <div class="price-row">

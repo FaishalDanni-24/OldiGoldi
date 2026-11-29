@@ -18,14 +18,14 @@
 @php
     // Hanya data contoh. Nanti diganti dari database.
     $products = [
-        ['badge' => 'Grade A',        'cat' => 'Smartphone', 'rating' => '4.9', 'name' => 'iPhone 12 128GB',          'price' => 6299000,  'old' => 7499000,  'ready' => true],
-        ['badge' => 'Like new',       'cat' => 'Laptop',     'rating' => '4.8', 'name' => 'MacBook Pro M1',           'price' => 11499000, 'old' => 13999000, 'ready' => true],
-        ['badge' => 'Shutter rendah', 'cat' => 'Kamera',     'rating' => '4.7', 'name' => 'Canon EOS 80D Body',       'price' => 7399000,  'old' => 8299000,  'ready' => true],
-        ['badge' => 'Bestseller',     'cat' => 'Audio',      'rating' => '4.6', 'name' => 'Sony WH-1000XM4',          'price' => 2399000,  'old' => 2899000,  'ready' => false],
-        ['badge' => 'Grade A',        'cat' => 'Smartphone', 'rating' => '4.8', 'name' => 'Samsung Galaxy S21',       'price' => 5199000,  'old' => 6299000,  'ready' => true],
-        ['badge' => null,             'cat' => 'Kamera',     'rating' => '4.9', 'name' => 'Sony A7 III Kit',          'price' => 14990000, 'old' => 18000000, 'ready' => true],
-        ['badge' => 'Rare find',      'cat' => 'Komputer',   'rating' => '4.5', 'name' => 'Oscilloscope Tektronix',   'price' => 3450000,  'old' => 3900000,  'ready' => true],
-        ['badge' => 'Refurbished',    'cat' => 'Komputer',   'rating' => '4.4', 'name' => 'IBM PC Retro',             'price' => 4850000,  'old' => 5500000,  'ready' => true],
+        ['badge' => 'Grade A',        'cat' => 'Smartphone', 'name' => 'iPhone 12 128GB',        'price' => 6299000,  'old' => 7499000,  'ready' => true],
+        ['badge' => 'Like new',       'cat' => 'Laptop',     'name' => 'MacBook Pro M1',         'price' => 11499000, 'old' => 13999000, 'ready' => true],
+        ['badge' => 'Shutter rendah', 'cat' => 'Kamera',     'name' => 'Canon EOS 80D Body',     'price' => 7399000,  'old' => 8299000,  'ready' => true],
+        ['badge' => 'Bestseller',     'cat' => 'Audio',      'name' => 'Sony WH-1000XM4',        'price' => 2399000,  'old' => 2899000,  'ready' => false],
+        ['badge' => 'Grade A',        'cat' => 'Smartphone', 'name' => 'Samsung Galaxy S21',     'price' => 5199000,  'old' => 6299000,  'ready' => true],
+        ['badge' => null,             'cat' => 'Kamera',     'name' => 'Sony A7 III Kit',        'price' => 14990000, 'old' => 18000000, 'ready' => true],
+        ['badge' => 'Rare find',      'cat' => 'Komputer',   'name' => 'Oscilloscope Tektronix', 'price' => 3450000,  'old' => 3900000,  'ready' => true],
+        ['badge' => 'Refurbished',    'cat' => 'Komputer',   'name' => 'IBM PC Retro',           'price' => 4850000,  'old' => 5500000,  'ready' => true],
     ];
 @endphp
 
