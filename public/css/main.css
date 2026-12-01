@@ -149,7 +149,6 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--amber); outline
 .product-body { padding: 16px 10px 0; }
 .product-meta { display: flex; justify-content: space-between; align-items: center; }
 .product-meta .cat { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.product-meta .rating { font-size: 12px; font-weight: 700; color: #e08a1e; }
 .product-body h3 { margin-top: 12px; font-family: var(--font-head); font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
 .price-row { margin-top: 10px; display: flex; align-items: baseline; gap: 8px; }
 .price { font-size: 16px; font-weight: 700; }

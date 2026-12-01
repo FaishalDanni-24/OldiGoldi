@@ -11,16 +11,11 @@
     // Data contoh. Nanti diganti dari database.
     $product = [
         'id' => 'macbook-pro-m1', 'name' => 'MacBook Pro M1', 'cat' => 'Laptop',
-        'rating' => '4.8', 'reviews' => 94,
         'price' => 11499000, 'old' => 13999000, 'ready' => true,
         'desc' => 'MacBook Pro M1 dengan performa cepat dan baterai tahan lama. Unit telah melalui pengecekan keyboard, layar, port, speaker, dan kesehatan baterai.',
     ];
     $discount = round((1 - $product['price'] / $product['old']) * 100);
     $warranty = ['90 hari', '6 bulan', '12 bulan'];
-    $reviews = [
-        ['name' => 'Alif Ramadhan', 'text' => 'Kualitasnya benar-benar melebihi ekspektasi. Packing rapi dan pengirimannya juga cepat.'],
-        ['name' => 'Nadia Putri',   'text' => 'Kondisi barang sesuai deskripsi, semua fungsi normal, dan baterainya masih sehat. Worth it!'],
-    ];
     $waText = rawurlencode('Halo OLDI, saya tertarik dengan ' . $product['name']);
 @endphp
 
@@ -51,11 +46,6 @@
             <h1>{{ $product['name'] }}</h1>
 
             <div class="detail-rating">
-                <div class="rating-left">
-                    <strong>&#9733; {{ $product['rating'] }}</strong>
-                    <span>{{ $product['reviews'] }} ulasan</span>
-                </div>
-
                 <div class="seller-contact">
                     <span>Hubungi penjual</span>
                     <a href="https://wa.me/6281234567890?text={{ $waText }}" target="_blank" rel="noopener" class="contact-icon" data-tip="Chat WhatsApp" aria-label="Chat penjual lewat WhatsApp">
@@ -131,32 +121,4 @@
     </div>
 </section>
 
-<section class="reviews">
-    <div class="reviews-inner">
-        <div class="reviews-summary">
-            <p class="eyebrow">Reviews</p>
-            <h2>Dicintai banyak orang.</h2>
-            <div class="score">
-                <strong>{{ $product['rating'] }}</strong>
-                <div>
-                    <span class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
-                    <small>{{ $product['reviews'] }} ulasan terverifikasi</small>
-                </div>
-            </div>
-        </div>
-
-        <div class="review-list">
-            @foreach ($reviews as $r)
-            <article class="review-card">
-                <div class="review-head">
-                    <h3>{{ $r['name'] }}</h3>
-                    <span class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
-                </div>
-                <p>{{ $r['text'] }}</p>
-                <small>Pembelian terverifikasi</small>
-            </article>
-            @endforeach
-        </div>
-    </div>
-</section>
 @endsection

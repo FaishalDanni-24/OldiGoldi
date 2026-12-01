@@ -118,5 +118,5 @@
     .seller-contact { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .back-link, .back-link svg, .thumb .ph, .contact-icon, .opt, .detail-add, .fav-btn, .review-card { transition: none; }
+    .back-link, .back-link svg, .thumb .ph, .contact-icon, .opt, .detail-add, .fav-btn { transition: none; }
 }

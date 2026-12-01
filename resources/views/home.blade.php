@@ -17,11 +17,6 @@
             </a>
             <a href="#" class="btn btn-ghost">Lihat bestseller</a>
         </div>
-        <div class="hero-proof">
-            <span>4.9/5 dari 2K+ pembeli</span>
-            <i></i>
-            <span>30+ titik pemeriksaan</span>
-        </div>
     </div>
     <div class="hero-media">
         <div class="glass-card">
@@ -40,10 +35,10 @@
 {{-- 2. Produk pilihan --}}
 @php
     $products = [
-        ['badge' => 'Grade A',        'cat' => 'Smartphone', 'rating' => '4.9', 'name' => 'iPhone 12 128GB',       'price' => 6299000,  'old' => 7499000,  'ready' => true],
-        ['badge' => 'Like new',       'cat' => 'Laptop',     'rating' => '4.8', 'name' => 'MacBook Pro M1',        'price' => 11499000, 'old' => 13999000, 'ready' => true],
-        ['badge' => 'Shutter rendah', 'cat' => 'Kamera',     'rating' => '4.7', 'name' => 'Canon EOS 80D Body',    'price' => 7399000,  'old' => 8299000,  'ready' => true],
-        ['badge' => 'Bestseller',     'cat' => 'Audio',      'rating' => '4.6', 'name' => 'Sony WH-1000XM4',       'price' => 2399000,  'old' => 2899000,  'ready' => false],
+        ['badge' => 'Grade A',        'cat' => 'Smartphone', 'name' => 'iPhone 12 128GB',       'price' => 6299000,  'old' => 7499000,  'ready' => true],
+        ['badge' => 'Like new',       'cat' => 'Laptop',     'name' => 'MacBook Pro M1',        'price' => 11499000, 'old' => 13999000, 'ready' => true],
+        ['badge' => 'Shutter rendah', 'cat' => 'Kamera',     'name' => 'Canon EOS 80D Body',    'price' => 7399000,  'old' => 8299000,  'ready' => true],
+        ['badge' => 'Bestseller',     'cat' => 'Audio',      'name' => 'Sony WH-1000XM4',       'price' => 2399000,  'old' => 2899000,  'ready' => false],
     ];
 @endphp
 
