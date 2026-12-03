@@ -13,6 +13,7 @@ use App\Http\Controllers\Products\ProductImageController;
 use App\Http\Controllers\Shipments\ShipmentController;
 use App\Http\Controllers\Shipments\ShipmentTrackingEventController;
 use App\Http\Controllers\Users\AddressController;
+use App\Http\Controllers\Users\AuthController;
 use App\Http\Controllers\Users\RoleController;
 use App\Http\Controllers\Users\UserController;
 use App\Http\Controllers\Carts\CartController;
@@ -33,10 +34,16 @@ Route::prefix('v1')->group(function () {
     Route::get('products', [ProductController::class, 'index']);
     Route::get('products/{product}', [ProductController::class, 'show']);
 
+    // --- Public Auth ---
+    Route::post('auth/register', [AuthController::class, 'register']);
+    Route::post('auth/login', [AuthController::class, 'login']);
+
     // --- Auth (sanctum) ---
     Route::middleware('auth:sanctum')->group(function () {
+        Route::get('auth/me', [AuthController::class, 'me']);
         Route::get('me', [UserController::class, 'me']);
         Route::patch('me', [UserController::class, 'updateMe']);
+        Route::post('auth/logout', [AuthController::class, 'logout']);
 
         // Users (admin)
         Route::middleware('admin')->group(function () {

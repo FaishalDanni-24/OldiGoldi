@@ -32,7 +32,7 @@ class UserController extends Controller
             ->when($request->filled('search'), fn ($q) => $q->where('name', 'like', '%' . $request->string('search') . '%'))
             ->paginate($request->integer('per_page', 15));
 
-        return response()->json(UserResource::collection($users));
+        return response()->json(['data' => UserResource::collection($users)]);
     }
 
     public function show(User $user): JsonResponse

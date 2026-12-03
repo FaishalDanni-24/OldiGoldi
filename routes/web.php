@@ -17,15 +17,15 @@ Route::get('/', function () {
     return view('home');
 });
 
-Route::get('/detail', function () {
-    return view('detail');
+Route::get('/detail/{product}', function ($product) {
+    return view('detail', ['product_id' => $product]);
 });
 
 Route::get('/checkout', function () {
     return view('checkout');
 });
 
-Route::prefix('admin')->name('admin.')->group(function () {
+Route::prefix('admin')->name('admin.')->middleware('web')->group(function () {
     Route::view('/', 'admin.dashboard')->name('dashboard');
     Route::view('/produk', 'admin.products.index')->name('products');
     Route::view('/produk/tambah', 'admin.products.form')->name('products.create');

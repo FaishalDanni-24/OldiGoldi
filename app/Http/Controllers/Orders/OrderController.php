@@ -28,7 +28,7 @@ class OrderController extends Controller
             ->orderByDesc('created_at')
             ->paginate($request->integer('per_page', 15));
 
-        return response()->json(OrderResource::collection($orders));
+        return response()->json(['data' => OrderResource::collection($orders)]);
     }
 
     public function show(Order $order): JsonResponse
