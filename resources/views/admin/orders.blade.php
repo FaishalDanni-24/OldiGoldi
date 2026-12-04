@@ -21,7 +21,7 @@
     }
 
     try {
-        const res = await window.OG.api.orders({ per_page: 50 });
+        const res = await window.OG.api.adminOrders({ per_page: 50 });
         if (!res.ok || !res.data) throw new Error('Failed to load orders');
 
         const orders = res.data.data || [];

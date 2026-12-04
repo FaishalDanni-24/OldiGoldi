@@ -6,14 +6,15 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class CheckoutRequest extends FormRequest
 {
-    public function authorize(): bool { return (bool) $this->user(); }
+    public function authorize(): bool
+    {
+        return (bool) $this->user();
+    }
 
     public function rules(): array
     {
         return [
             'address_id' => ['required', 'integer', 'exists:addresses,address_id'],
-            'shipping_cost' => ['sometimes', 'numeric', 'min:0'],
-            'discount_amount' => ['sometimes', 'numeric', 'min:0'],
             'recipient_name' => ['sometimes', 'string', 'max:120'],
             'recipient_phone' => ['sometimes', 'string', 'max:30'],
             'shipping_address_line' => ['sometimes', 'string', 'max:500'],

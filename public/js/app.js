@@ -186,6 +186,10 @@
       const qs = new URLSearchParams(params).toString();
       return this.get('/orders' + (qs ? '?' + qs : ''));
     },
+    adminOrders: function (params = {}) {
+      const qs = new URLSearchParams(params).toString();
+      return this.get('/admin/orders' + (qs ? '?' + qs : ''));
+    },
     order: function (id) {
       return this.get('/orders/' + id);
     },

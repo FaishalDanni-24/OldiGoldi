@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Carts\CartController;
+use App\Http\Controllers\Carts\CartItemController;
 use App\Http\Controllers\Chats\ChatMessageController;
 use App\Http\Controllers\Chats\ConversationController;
 use App\Http\Controllers\Orders\OrderController;
@@ -16,8 +18,6 @@ use App\Http\Controllers\Users\AddressController;
 use App\Http\Controllers\Users\AuthController;
 use App\Http\Controllers\Users\RoleController;
 use App\Http\Controllers\Users\UserController;
-use App\Http\Controllers\Carts\CartController;
-use App\Http\Controllers\Carts\CartItemController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -51,6 +51,9 @@ Route::prefix('v1')->group(function () {
             Route::get('admin/users/{user}', [UserController::class, 'show']);
             Route::patch('admin/users/{user}/status', [UserController::class, 'updateStatus']);
             Route::patch('admin/users/{user}/role', [UserController::class, 'updateRole']);
+
+            // Admin orders
+            Route::get('admin/orders', [OrderController::class, 'adminIndex']);
 
             // Roles (admin)
             Route::apiResource('roles', RoleController::class);
@@ -96,7 +99,7 @@ Route::prefix('v1')->group(function () {
         Route::get('orders', [OrderController::class, 'index']);
         Route::get('orders/{order}', [OrderController::class, 'show']);
         Route::post('orders/{order}/cancel', [OrderController::class, 'cancel']);
-        Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus']);
+        Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->middleware('admin');
         Route::get('orders/{order}/items', [OrderItemController::class, 'index']);
         Route::get('orders/{order}/status-history', [OrderStatusHistoryController::class, 'index']);
 

@@ -10,8 +10,6 @@ use App\Models\Users\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -20,10 +18,10 @@ class AuthController extends Controller
         $validated = $request->validated();
 
         $user = User::create([
-            'role_id'      => $validated['role_id'] ?? 2, // default: customer
-            'name'         => $validated['name'],
-            'email'        => $validated['email'],
-            'password'     => Hash::make($validated['password']),
+            'role_id' => 2, // customer; admin role can only be assigned by an admin
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
             'phone_number' => $validated['phone_number'] ?? null,
             'account_status' => User::STATUS_ACTIVE,
         ]);
@@ -35,8 +33,8 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Account created successfully.',
-            'data'    => new UserResource($user),
-            'token'   => $token,
+            'data' => new UserResource($user),
+            'token' => $token,
         ], 201);
     }
 
@@ -65,8 +63,8 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Login successful.',
-            'data'    => new UserResource($user),
-            'token'   => $token,
+            'data' => new UserResource($user),
+            'token' => $token,
         ]);
     }
 
