@@ -13,7 +13,7 @@
         Kembali ke explore
     </a>
 
-    <div class="detail-grid" id="detail-container">
+    <div id="detail-container">
     </div>
 </section>
 
@@ -48,11 +48,6 @@
         document.title = p.product_name + ' | OLDI.';
 
         container.innerHTML = `
-            <a href="${{ url('/explore') }}" class="back-link">
-                <svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-                Kembali ke explore
-            </a>
-
             <div class="detail-grid">
                 <div class="gallery">
                     <div class="thumbs" id="detail-thumbs">

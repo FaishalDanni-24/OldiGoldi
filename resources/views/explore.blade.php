@@ -68,7 +68,7 @@
                 <button type="button" class="heart" aria-label="Simpan ke favorit">
                     <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
                 </button>
-                <a href="{{ url('/detail') }}/" + ${p.product_id} class="add-cart" ${ready ? '' : 'disabled'}>
+                <a href="{{ url('/detail') }}/${p.product_id}" class="add-cart" ${ready ? '' : 'disabled'}>
                     ${ready ? 'Lihat detail' : 'Tidak tersedia'}
                 </a>
             </div>
@@ -76,7 +76,7 @@
                 <div class="product-meta">
                     <span class="cat">${category}</span>
                 </div>
-                <h3><a href="{{ url('/detail') }}/" + ${p.product_id}>${p.product_name}</a></h3>
+                <h3><a href="{{ url('/detail') }}/${p.product_id}">${p.product_name}</a></h3>
                 <div class="price-row">
                     <span class="price">${window.OG.api.formatRp ? window.OG.api.formatRp(price) : 'Rp ' + price}</span>
                 </div>

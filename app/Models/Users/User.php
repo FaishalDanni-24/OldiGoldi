@@ -27,13 +27,15 @@ use Laravel\Sanctum\HasApiTokens;
     'email',
     'password',
     'phone_number',
-    'account_status'
+    'account_status',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     public const STATUS_ACTIVE = 'active';
+
     public const STATUS_PENDING_VERIFICATION = 'pending_verification';
+
     public const STATUS_BLOCKED = 'blocked';
 
     protected $table = 'users';
@@ -60,6 +62,11 @@ class User extends Authenticatable
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class, 'role_id', 'role_id');
+    }
+
+    public function isAdmin(): bool
+    {
+        return (int) $this->role_id === 1;
     }
 
     public function addresses(): HasMany

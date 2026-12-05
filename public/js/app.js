@@ -41,6 +41,17 @@
 
   window.OG = window.OG || {};
 
+  // Default: send unauthenticated users to login (do not loop on auth pages).
+  if (typeof window.OG.onAuthExpired !== 'function') {
+    window.OG.onAuthExpired = function () {
+      try {
+        var p = window.location.pathname || '';
+        if (p.indexOf('/login') === 0 || p.indexOf('/register') === 0) { return; }
+      } catch (e) { /* ignore */ }
+      window.location.href = '/login';
+    };
+  }
+
   window.OG.api = {
     formatRp: function (n) {
       if (n == null) return 'Rp 0';
@@ -185,6 +196,10 @@
     orders: function (params = {}) {
       const qs = new URLSearchParams(params).toString();
       return this.get('/orders' + (qs ? '?' + qs : ''));
+    },
+    adminOrders: function (params = {}) {
+      const qs = new URLSearchParams(params).toString();
+      return this.get('/admin/orders' + (qs ? '?' + qs : ''));
     },
     order: function (id) {
       return this.get('/orders/' + id);

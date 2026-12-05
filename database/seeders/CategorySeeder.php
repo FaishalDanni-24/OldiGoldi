@@ -3,8 +3,8 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class CategorySeeder extends Seeder
 {
@@ -17,7 +17,7 @@ class CategorySeeder extends Seeder
             'category_name' => 'PDA',
             'slug' => 'pda',
             'description' => 'Personal Digital Assistant untuk kebutuhan pribadi seperti kalendar, komunikasi kontak, serta buat list dan catatan.',
-            'is_active' => 0,
+            'is_active' => 1,
         ]);
         DB::table('categories')->insert([
             'category_name' => 'Laptop Mid Range',

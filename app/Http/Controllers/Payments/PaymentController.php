@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Payments;
 
-use App\Events\PaymentSucceeded;
+use App\Exceptions\ExternalServiceException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Payments\CreatePaymentRequest;
 use App\Http\Requests\Payments\RefundPaymentRequest;
@@ -11,7 +11,6 @@ use App\Models\Orders\Order;
 use App\Models\Payments\Payment;
 use App\Services\PaymentGatewayService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class PaymentController extends Controller
 {
@@ -20,19 +19,19 @@ class PaymentController extends Controller
     public function show(Payment $payment): JsonResponse
     {
         $user = request()->user();
-        if (! $user || ($payment->order->customer_id !== $user->user_id && $user->role?->role_name !== 'admin')) {
+        if (! $user || ($payment->order->customer_id !== $user->user_id && ! $user->isAdmin())) {
             abort(403);
         }
 
         return response()->json(['data' => new PaymentResource($payment->load('order', 'webhookEvents'))]);
     }
 
-    public function store(CreatePaymentRequest $request): JsonResponse
+    public function store(CreatePaymentRequest $request, Order $order): JsonResponse
     {
         $validated = $request->validated();
-        $order = Order::findOrFail($validated['order_id']);
 
-        if ($order->customer_id !== $request->user()->user_id) {
+        // Route-model order is authoritative; any body order_id is ignored.
+        if ((int) $order->customer_id !== (int) $request->user()->user_id) {
             abort(403);
         }
 
@@ -42,7 +41,7 @@ class PaymentController extends Controller
 
         try {
             $payment = $this->gateway->createTransaction($order, $validated['provider'] ?? 'doku');
-        } catch (\App\Exceptions\ExternalServiceException $e) {
+        } catch (ExternalServiceException $e) {
             return response()->json(['message' => $e->getMessage()], 502);
         }
 
@@ -52,7 +51,7 @@ class PaymentController extends Controller
     public function cancel(Payment $payment): JsonResponse
     {
         $user = request()->user();
-        if (! $user || ($payment->order->customer_id !== $user->user_id && $user->role?->role_name !== 'admin')) {
+        if (! $user || ($payment->order->customer_id !== $user->user_id && ! $user->isAdmin())) {
             abort(403);
         }
 
@@ -64,7 +63,7 @@ class PaymentController extends Controller
     public function refund(RefundPaymentRequest $request, Payment $payment): JsonResponse
     {
         $user = request()->user();
-        if (! $user || $user->role?->role_name !== 'admin') {
+        if (! $user || ! $user->isAdmin()) {
             abort(403);
         }
 

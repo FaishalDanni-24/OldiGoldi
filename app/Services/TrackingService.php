@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Events\ShipmentDelivered;
+use App\Exceptions\ExternalServiceException;
 use App\Models\Orders\Order;
 use App\Models\Shipments\Shipment;
 use App\Models\Shipments\ShipmentTrackingEvent;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -36,6 +39,7 @@ class TrackingService
         if ($bundle && file_exists($bundle)) {
             return $bundle;
         }
+
         return null;
     }
 
@@ -125,7 +129,7 @@ class TrackingService
                 if ($this->caBundle()) {
                     $http = $http->withOptions(['verify' => $this->caBundle()]);
                 }
-                $response = $http->post($baseUrl . '/v1/orders', $body);
+                $response = $http->post($baseUrl.'/v1/orders', $body);
 
                 if ($response->successful()) {
                     $data = $response->json();
@@ -141,19 +145,20 @@ class TrackingService
                     }
                     $shipment->last_synced_at = now();
                     $shipment->save();
+
                     return true;
                 }
 
                 Log::warning('Biteship createOrder failed', ['status' => $response->status(), 'body' => $response->body()]);
-                throw new \App\Exceptions\ExternalServiceException(
+                throw new ExternalServiceException(
                     'Biteship',
                     $response->status(),
-                    'Biteship createOrder failed: HTTP ' . $response->status()
+                    'Biteship createOrder failed: HTTP '.$response->status()
                 );
             } catch (\Throwable $e) {
                 Log::error('Biteship createOrder exception', ['error' => $e->getMessage()]);
-                if (! $e instanceof \App\Exceptions\ExternalServiceException) {
-                    throw new \App\Exceptions\ExternalServiceException('Biteship', null, $e->getMessage(), $e);
+                if (! $e instanceof ExternalServiceException) {
+                    throw new ExternalServiceException('Biteship', null, $e->getMessage(), $e);
                 }
                 throw $e;
             }
@@ -163,6 +168,7 @@ class TrackingService
         $shipment->shipment_status = Shipment::STATUS_LABEL_CREATED;
         $shipment->shipped_at = $shipment->shipped_at ?? now();
         $shipment->save();
+
         return true;
     }
 
@@ -173,6 +179,8 @@ class TrackingService
         $baseUrl = $this->baseUrl();
         $added = 0;
 
+        $deliveredNow = false;
+
         $trackingId = $shipment->provider_tracking_id;
         if ($apiKey && $trackingId) {
             try {
@@ -182,7 +190,7 @@ class TrackingService
                 if ($this->caBundle()) {
                     $http = $http->withOptions(['verify' => $this->caBundle()]);
                 }
-                $response = $http->get($baseUrl . '/v1/trackings/' . $trackingId);
+                $response = $http->get($baseUrl.'/v1/trackings/'.$trackingId);
 
                 if ($response->successful()) {
                     $data = $response->json();
@@ -199,12 +207,13 @@ class TrackingService
                         }
                         ShipmentTrackingEvent::create([
                             'shipment_id' => $shipment->shipment_id,
-                            'external_event_id' => $data['id'] ?? null,
+                            // Per-event id (not the shared tracking id) to respect UNIQUE(shipment_id, external_event_id).
+                            'external_event_id' => $ev['event_id'] ?? $ev['id'] ?? null,
                             'event_code' => $ev['status'] ?? null,
                             'event_status' => $status,
                             'description' => $ev['note'] ?? null,
                             'location' => null,
-                            'happened_at' => isset($ev['updated_at']) ? \Carbon\Carbon::parse($ev['updated_at']) : now(),
+                            'happened_at' => isset($ev['updated_at']) ? Carbon::parse($ev['updated_at']) : now(),
                             'raw_payload' => $ev,
                         ]);
                         $added++;
@@ -215,6 +224,7 @@ class TrackingService
                         $shipment->shipment_status = $topStatus;
                         if ($topStatus === Shipment::STATUS_DELIVERED) {
                             $shipment->delivered_at = $shipment->delivered_at ?? now();
+                            $deliveredNow = true;
                         }
                     }
                     $shipment->tracking_number = $data['waybill_id'] ?? $shipment->tracking_number;
@@ -226,7 +236,22 @@ class TrackingService
 
         $shipment->last_synced_at = now();
         $shipment->save();
+
+        if ($deliveredNow) {
+            $this->notifyDelivered($shipment->fresh());
+        }
+
         return $added;
+    }
+
+    protected function notifyDelivered(Shipment $shipment): void
+    {
+        event(new ShipmentDelivered($shipment));
+
+        $order = $shipment->order;
+        if ($order && $order->order_status !== Order::STATUS_DELIVERED) {
+            app(OrderStatusService::class)->transition($order, Order::STATUS_DELIVERED, null);
+        }
     }
 
     public function verifyWebhook(array $payload, ?string $signature = null, ?string $headerName = null): bool
@@ -291,14 +316,19 @@ class TrackingService
 
             ShipmentTrackingEvent::create([
                 'shipment_id' => $shipment->shipment_id,
-                'external_event_id' => $deliveryId ?? ($payload['external_event_id'] ?? $payload['event_id'] ?? null),
+                'external_event_id' => $deliveryId ?? $payloadEventId,
                 'event_code' => $payload['event_code'] ?? $status,
                 'event_status' => $payload['event_status'] ?? $newStatus,
                 'description' => $payload['description'] ?? null,
                 'location' => $payload['location'] ?? null,
-                'happened_at' => isset($payload['happened_at']) ? \Carbon\Carbon::parse($payload['happened_at']) : now(),
+                'happened_at' => isset($payload['happened_at']) ? Carbon::parse($payload['happened_at']) : now(),
                 'raw_payload' => $payload,
             ]);
+
+            // Shipment delivered -> notify + order -> delivered.
+            if ($newStatus === Shipment::STATUS_DELIVERED) {
+                $this->notifyDelivered($shipment->fresh());
+            }
         } elseif ($event === 'order.waybill_id') {
             if (! empty($payload['courier_waybill_id'])) {
                 $shipment->tracking_number = $payload['courier_waybill_id'];
