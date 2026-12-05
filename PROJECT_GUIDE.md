@@ -2,7 +2,7 @@
 
 > **Purpose:** Single reference document for future development sessions. Summarizes project state, all changes made, open tasks, and relevant documentation.
 >
-> **Last updated:** 2026-12-03
+> **Last updated:** 2026-12-04
 > **Stack:** Laravel 13 / PHP 8.3 / MySQL (dev) / SQLite (tests) + Blade + Tailwind CSS v4 + Vite
 > **Domain:** E-commerce for used electronics (Final Semester E-Commerce assignment)
 > **Branch:** `Integration` (current); previously on `logika` (backend-only branch). All changes are uncommitted on `Integration`.
@@ -81,7 +81,7 @@ tests/
 
 - **PHP:** 8.3.30 (Laragon: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`)
 - **Composer:** 2.9.4
-- **Laravel:** 13.17
+- **Laravel:** 13.40.0
 - **Database (dev):** MySQL on `127.0.0.1:3307` (Laragon default)
 - **Database (tests):** SQLite in-memory (`phpunit.xml`)
 - **Node / npm:** used for Vite + Tailwind (`npm run dev`, `npm run build`)
@@ -143,7 +143,7 @@ npm run build   # Vite production build
 
 ### Section E — Routes & bootstrap/app.php
 - `bootstrap/app.php`: trustProxies, throttleApi, middleware aliases (admin, verify.payment, verify.tracking)
-- `routes/api.php`: 76 routes (public, auth:sanctum, admin-gated, webhooks, auth register/login/me/logout)
+- `routes/api.php`: public, auth:sanctum, admin-gated, webhooks, auth register/login/me/logout (+ `GET /api/v1/admin/orders` admin list; `PATCH /orders/{order}/status` is `admin`-gated; `POST /orders/{order}/payments` & `POST /orders/{order}/shipment` use route-model `Order`, not body `order_id`)
 - `routes/web.php`: frontend pages (/, /login, /register, /explore, /detail/{product}, /checkout), admin.* group, payment return/finish/cancel pages
 - `routes/console.php`: scheduled tasks (sync tracking, expire payments)
 - `app/Providers/AppServiceProvider.php`: API rate limiter + HTTPS forceScheme
@@ -167,7 +167,7 @@ npm run build   # Vite production build
 ### Section I — Missing Layers
 - 27 FormRequests under `app/Http/Requests/` (incl. LoginRequest, RegisterRequest)
 - 17 ApiResources under `app/Http/Resources/`
-- 5 Policies under `app/Policies/`
+- 5 Policies under `app/Policies/` + `AuthorizesRequests` on `App\Http\Controllers\Controller`; admin check `role_id===1` (`User::isAdmin()`, not `role_name`); **order** policies called via `$this->authorize`; `OrderPolicy::update`=admin; `cancel`=owner/admin; `view`=owner/admin; `PATCH /orders/{order}/status` `admin` middleware; `Product/Address/User` not all `$this->authorize`-wired (see §8)
 - 3 Jobs under `app/Jobs/`
 - 3 Events + 3 Listeners under `app/Events/` + `app/Listeners/`
 - 2 Notifications under `app/Notifications/`
@@ -186,20 +186,20 @@ npm run build   # Vite production build
   - `login`: posts to `/api/v1/auth/login`, stores token, redirects admin to `/admin`, normal users to `/`
   - `register`: posts to `/api/v1/auth/register`, stores token, redirects to `/`
   - `welcome`: default Laravel welcome (unchanged)
-- **Admin views (API-connected, require admin role):**
-  - `dashboard`: fetches profile (`/api/v1/auth/me`) + orders (`/api/v1/orders`), shows stats + recent orders table
+- **Admin views (API-connected, require admin role `role_id===1`):**
+  - `dashboard`: fetches profile (`/api/v1/auth/me`) + orders, shows stats + recent orders table
   - `products/index`: fetches products (`/api/v1/products`), displays in admin table
-  - `orders`: fetches orders (`/api/v1/orders`), supports status update via `PATCH /api/v1/orders/{id}/status`
+  - `orders`: fetches **all users' orders** via `GET /api/v1/admin/orders`, supports status update via `PATCH /api/v1/orders/{id}/status` (`admin`); `OG.api.adminOrders`
 - **Static views (not yet API-connected):** `admin/products/form`, `admin/settings`, `admin/inspections`
 - **Data connection:** All views previously used hardcoded mock data (`@php` blocks). These have been replaced with JS-driven API fetching. The `product-card` HTML structure is replicated in JS for rendering.
 - **Build tooling:** Vite (`vite.config.js`) with `laravel-vite-plugin`; `package.json` scripts: `build` (`vite build`), `dev` (`vite`); `composer.json` `dev` script runs `php artisan serve` + `queue:listen` + `npm run dev` concurrently
 
 ### Section K — Tests
 - `tests/TestCase.php`: added `RefreshDatabase`
-- 4 feature tests: CartTest (8), CheckoutTest (4), PaymentWebhookTest (5), TrackingWebhookTest (4)
-- 2 unit tests: OrderStatusServiceTest, CartServiceTest
+- Feature + unit tests; project uses **Pest** runner (PHPUnit-style classes + `test_*`, `artisan make:test`)
 - `notifications` table migration (for notification layer)
 - phpunit.xml: emptied credential env vars for deterministic tests
+- **81 tests, 221 assertions, all passing.** New phase tests use `Http::fake()` + `Http::preventStrayRequests` + `Notification::fake` (no real APIs): AuthTest, AdminOrdersTest, OrderStatusAuthorizationTest, OrderPolicyTest, CheckoutSecurityTest, PaymentControllerTest, ShipmentControllerTest
 
 ### Integration Plan — Phases 0–8
 - **Phase 0:** Config & env alignment (DOKU + Biteship keys in .env.example + config/services.php)
@@ -209,7 +209,7 @@ npm run build   # Vite production build
 - **Phase 4:** Biteship sync + webhook (syncTracking rewritten, VerifyTrackingSignature for Biteship, handleWebhook, commands)
 - **Phase 5:** Webhook registration & IP allowlist (verified public routes, 200 probes, index migration)
 - **Phase 6:** Data model migrations (provider_tracking_id, product dimensions, provider_order_id index)
-- **Phase 7:** Tests & sandbox validation (mocked HTTP unit tests, DOKU/Biteship-shaped payloads, 30 tests passing)
+- **Phase 7:** Tests & sandbox validation (mocked HTTP unit tests, DOKU/Biteship-shaped payloads, `Http::fake()`, 81 tests / 221 assertions passing)
 - **Phase 8:** Hardening (ExternalServiceException, 502 handling, timestamp freshness, replay protection, rate limiting)
 
 ### End-to-End Verification (real sandbox APIs)
@@ -225,17 +225,17 @@ npm run build   # Vite production build
 ### Services
 | File | Role |
 |---|---|
-| `app/Services/PaymentGatewayService.php` | DOKU Checkout client: createTransaction, verifyCallback, checkStatus, cancel, refund |
-| `app/Services/TrackingService.php` | Biteship client: createLabel, syncTracking, handleWebhook, verifyWebhook |
+| `app/Services/PaymentGatewayService.php` | DOKU Checkout client: createTransaction, verifyCallback, checkStatus, cancel, refund; integer-IDR `(int)round`, `currency=IDR`; sandbox no-creds pending fallback; `ExternalServiceException`; cancel/refund local-only |
+| `app/Services/TrackingService.php` | Biteship client: createLabel, syncTracking, handleWebhook, verifyWebhook; shipment status map; **order→`shipped` on label, order→`delivered` + `ShipmentDelivered` on delivered** (`notifyDelivered`, idempotent); `syncTracking` per-event `external_event_id`; `UNIQUE(shipment_id,external_event_id)`; `catch \Throwable` swallows |
 | `app/Services/DokuSignature.php` | DOKU non-SNAP signature: digest, sign, verify, isFresh |
-| `app/Services/CheckoutService.php` | Checkout: cart→order+items, stock decrement, payment creation |
+| `app/Services/CheckoutService.php` | Checkout (DB transaction): address ownership, `lockForUpdate` stock check + no oversell, active-product check, server-side integer-IDR totals (`subtotal` from DB `price×qty`, `shipping_cost=0` sandbox, `discount=0`, no client pricing), `OrderItem` snapshots, convert cart, `pending_payment` + payment creation; `ExternalServiceException`→502 + rollback |
 | `app/Services/CartService.php` | Cart CRUD: getOrCreateCart, addItem, updateItem, removeItem, clear |
-| `app/Services/OrderStatusService.php` | Status transition + history recording + event dispatch |
+| `app/Services/OrderStatusService.php` | Status transition + **single** history record (via `OrderStatusChanged`→`RecordOrderStatusHistory`, carrying `actor`+`note`) + event dispatch; **no transition matrix** |
 
 ### Middleware
 | File | Role |
 |---|---|
-| `EnsureAdmin.php` | 403 unless role_name === 'admin' |
+| `EnsureAdmin.php` | 403 unless `user.role_id === 1` (admin; `User::isAdmin()`, NOT `role_name`) |
 | `VerifyPaymentSignature.php` | DOKU non-SNAP signature verification (HMAC-SHA256 over 5 components) |
 | `VerifyTrackingSignature.php` | Biteship static header secret comparison |
 
@@ -355,7 +355,7 @@ SANCTUM_STATEFUL_DOMAINS=localhost,oldigoldi.test
 - `GET /api/v1/products`, `GET /api/v1/products/{product}`
 
 ### Auth (sanctum)
-- `POST /api/v1/auth/register` — user registration (public)
+- `POST /api/v1/auth/register` — user registration (public); always creates **customer `role_id=2`** (`role_id` input ignored; no admin escalation); password hashed; returns Sanctum token; admin only via `PATCH /api/v1/admin/users/{user}/role`
 - `POST /api/v1/auth/login` — user login, returns Sanctum token (public)
 - `POST /api/v1/auth/logout` — revoke current token (auth:sanctum)
 - `GET /api/v1/auth/me` — current user profile (auth:sanctum)
@@ -366,13 +366,14 @@ SANCTUM_STATEFUL_DOMAINS=localhost,oldigoldi.test
 - Categories: `POST/PATCH/DELETE /api/v1/categories`
 - Cart: `GET /api/v1/cart`, `DELETE /api/v1/cart`, `POST/PATCH/DELETE /api/v1/cart/items`
 - Checkout: `POST /api/v1/checkout`
-- Orders: `GET /api/v1/orders`, `GET /api/v1/orders/{order}`, `POST /api/v1/orders/{order}/cancel`, `PATCH /api/v1/orders/{order}/status`, `GET /api/v1/orders/{order}/items`, `GET /api/v1/orders/{order}/status-history`
-- Payments: `POST /api/v1/orders/{order}/payments`, `GET /api/v1/payments/{payment}`, `POST /api/v1/payments/{payment}/cancel`, `POST /api/v1/payments/{payment}/refund`
-- Shipments: `POST /api/v1/orders/{order}/shipment`, `GET /api/v1/shipments/{shipment}`, `POST /api/v1/shipments/{shipment}/track`, `POST /api/v1/shipments/{shipment}/cancel`, `GET /api/v1/shipments/{shipment}/tracking-events`
+- Orders: `GET /api/v1/orders`, `GET /api/v1/orders/{order}`, `POST /api/v1/orders/{order}/cancel`, `PATCH /api/v1/orders/{order}/status` (**admin `role_id===1` only**; owner cancels via `POST .../cancel`), `GET /api/v1/orders/{order}/items`, `GET /api/v1/orders/{order}/status-history`
+- Payments: `POST /api/v1/orders/{order}/payments` (route `{order}` authoritative + ownership; body `order_id` optional/ignored; existing pending returned; integer-IDR; **`PAYMENT_CURRENCY=IDR`**), `GET /api/v1/payments/{payment}`, `POST /api/v1/payments/{payment}/cancel`, `POST /api/v1/payments/{payment}/refund`
+- Shipments: `POST /api/v1/orders/{order}/shipment` (route `{order}` authoritative + authz + `paid`/`processing` guard + atomic + order→`shipped`; body `order_id` optional/ignored; `order-state`→422; Biteship→502+rollback; `courier_company`+`courier_type`), `GET /api/v1/shipments/{shipment}`, `POST /api/v1/shipments/{shipment}/track` (authz; order→`delivered`+`ShipmentDelivered`), `POST /api/v1/shipments/{shipment}/cancel` (authz; local), `GET /api/v1/shipments/{shipment}/tracking-events`
 - **Chats:** `GET/POST /api/v1/conversations`, `GET /api/v1/conversations/{id}`, `POST /api/v1/conversations/{id}/close`, `GET/POST /api/v1/conversations/{id}/messages`, `PATCH /api/v1/chat-messages/{id}/read` — **NOT to be implemented** (see Notes, item 13); merchant contact is exposed via a contact popup / prompt of the merchant phone/WhatsApp number instead.
 
-### Admin (admin middleware)
-- `GET /api/v1/admin/users`, `GET/PATCH /api/v1/admin/users/{user}/status`, `PATCH /api/v1/admin/users/{user}/role`
+### Admin (admin middleware; admin = `role_id===1`)
+- `GET /api/v1/admin/orders` (all users' orders; `OrderController@adminIndex`; paginated `per_page`; `items/payment/shipments/customer.role`; `{"data":[...]}`; `OG.api.adminOrders`; admin orders view)
+- `GET /api/v1/admin/users`, `GET /api/v1/admin/users/{user}`, `PATCH /api/v1/admin/users/{user}/status`, `PATCH /api/v1/admin/users/{user}/role`
 - `GET/POST/GET/PUT/DELETE /api/v1/roles`
 
 ### Webhooks (public, throttled, signature-verified)
@@ -420,11 +421,23 @@ SANCTUM_STATEFUL_DOMAINS=localhost,oldigoldi.test
 - **Guest cart:** Cart requires authenticated user. Guest cart (session-based) not implemented.
 - **ShipmentService:** Not created separately; tracking logic lives in `TrackingService`.
 - **Biteship origin from dashboard:** Currently uses env-based origin. Could support `origin_location_id` from Biteship dashboard.
-- **Product weight/dimensions:** Added to schema but seeders/factories don't populate them (defaults used).
-- **`payments.provider_order_id` index:** Added in Phase 5 migration (already applied).
+- **Product weight/dimensions:** Added to schema but seeders/factories don't populate them (defaults used → Biteship defaults 200g/10cm).
 - **Static admin views:** `admin/products/form`, `admin/settings`, `admin/inspections` still use static HTML forms, not connected to API.
-- **Admin orders:** OrderController::index only returns current user's orders; no admin endpoint to list all orders exists yet.
+- **Admin orders listing — IMPLEMENTED:** `GET /api/v1/admin/orders` (`admin`, paginated, `per_page`, all users, `items/payment/shipments/customer.role`, `{"data":[...]}`); admin orders view uses `OG.api.adminOrders`. (`OrderController::index` remains own-orders.)
 - **Admin product form:** Create/update product via `/api/v1/products` (admin) not yet wired to the admin products/form Blade view.
+- **Policy wiring incomplete:** `AuthorizesRequests` enabled; order policies called; `ProductController`/`AddressController`/`UserController` don't all `$this->authorize(...)` (rely on `admin` middleware + `authorizeOwner`). `OrderPolicy::viewAny` returns `true`.
+- **`GET /api/v1/me` doesn't `load('role')`:** `role` omitted (`whenLoaded`); `GET /api/v1/auth/me` loads it; `role_id` always present; `User::isAdmin()` uses `role_id`.
+- **`UserController::updateRole`/`updateStatus`:** rely on `admin` middleware only; no `$this->authorize('update',$user)`; `UpdateUserRoleRequest::authorize` any authenticated (route admin); no last-admin protection; admin can set `role_id=1`.
+- **No `MustVerifyEmail`; no password-change / email-re-verification endpoint.** `account_status` separate; `STATUS_PENDING_VERIFICATION` exists; register sets `active`.
+- **`OrderStatusService::transition` no transition matrix:** any status from any status.
+- **Cancellation does not restore stock:** `OrderController::cancel`→`cancelled`; `OrderStatusService` doesn't restore `products.stock` though checkout decremented (also admin `PATCH .../status`→`cancelled`).
+- **Payment cancel/refund local-only:** `PaymentController::cancel`/`refund` + `PaymentGatewayService::cancel`/`refund` set status; **no real DOKU cancel/refund API**; `refund(?float $amount)`; `Payment::amount` `decimal:2`; `PAYMENT_CURRENCY=IDR` (integer IDR sent to DOKU but order/payment stored `decimal:2`/`.00`).
+- **Checkout sandbox totals:** `shipping_cost=0`, `discount_amount=0`; `shipping_address_*`/`recipient_*` snapshot overrides accepted; address must be owned; no tax.
+- **Shipment cancel local-only:** `ShipmentController::cancel` sets `cancelled`; **no Biteship cancel API call**; no order revert; no tracking event. `order.price` webhook skipped. **No `ShipmentPolicy`.** `Shipment` no SoftDeletes.
+- **`TrackingService::syncTracking` `catch \Throwable` swallows** errors (silent `$added`, no rethrow); scheduled `shipments:sync-tracking`/`SyncShipmentTracking`.
+- **Notifications `ShouldQueue`:** `ShipmentDeliveredNotification`, `PaymentSucceededNotification` need a queue worker (`queue:work`); `notifications` table.
+- **`composer audit`:** 21 pre-existing advisories / 4 packages; not bumped.
+- **Laravel Boost** added `require-dev`; `_boost/browser-logs` route + `boost.json`; dev-only, no prod runtime.
 - **Chat feature:** Not implemented (replaced by contact popup per project requirements).
 
 ### Known issues
@@ -433,12 +446,14 @@ SANCTUM_STATEFUL_DOMAINS=localhost,oldigoldi.test
 - **CA bundle path** — defaults to Laragon path `C:\laragon\etc\ssl\cacert.pem`. On hosting, set `DOKU_CA_BUNDLE`/`BITESHIP_CA_BUNDLE` or leave empty for system default.
 - **Webhook delivery not yet tested end-to-end** — requires public URL + dashboard registration. Simulated via curl successfully.
 - **`config/services.php` legacy aliases** — `payment_gateway.url/key/secret/webhook_secret` and `tracking.url/key/secret` are kept for backward compat. Can be removed in a future cleanup.
+- **`payments.provider_order_id` index** — added in Phase 5 migration (already applied).
+- **`EnsureAdmin` admin = `role_id===1`** (`roles` only seeds `admin`=1/`customer`=2; `role_name` not used for authz). Chat controllers still check `role_name==='admin'` (not to be built out).
 
 ### Testing notes
 - Tests use SQLite in-memory (`phpunit.xml`). MySQL-specific features (MODIFY COLUMN, CHECK constraints, functional indexes) are guarded by driver checks.
 - `phpunit.xml` empties all credential env vars so tests never hit real APIs.
 - Unit tests (PaymentGatewayServiceTest, TrackingServiceTest) explicitly set credentials + use `Http::fake()`.
-- 30 tests, 82 assertions, all passing.
+- **81 tests, 221 assertions, all passing.**
 
 ---
 
