@@ -18,6 +18,7 @@ use App\Http\Controllers\Users\AddressController;
 use App\Http\Controllers\Users\AuthController;
 use App\Http\Controllers\Users\RoleController;
 use App\Http\Controllers\Users\UserController;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -36,7 +37,10 @@ Route::prefix('v1')->group(function () {
 
     // --- Public Auth ---
     Route::post('auth/register', [AuthController::class, 'register']);
-    Route::post('auth/login', [AuthController::class, 'login']);
+    // web session for server-rendered /admin; CSRF not required for token-SPA login
+    Route::post('auth/login', [AuthController::class, 'login'])
+        ->middleware('web')
+        ->withoutMiddleware(ValidateCsrfToken::class);
 
     // --- Auth (sanctum) ---
     Route::middleware('auth:sanctum')->group(function () {

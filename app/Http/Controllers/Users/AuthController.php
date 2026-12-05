@@ -9,6 +9,7 @@ use App\Http\Resources\Users\UserResource;
 use App\Models\Users\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
@@ -61,6 +62,12 @@ class AuthController extends Controller
         $user->load('role');
         $token = $user->createToken('web')->plainTextToken;
 
+        // Also start a web session so server-rendered pages (e.g. /admin) can require auth.
+        if ($request->hasSession()) {
+            Auth::guard('web')->login($user);
+            $request->session()->regenerate();
+        }
+
         return response()->json([
             'message' => 'Login successful.',
             'data' => new UserResource($user),
@@ -71,6 +78,12 @@ class AuthController extends Controller
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()?->delete();
+
+        if ($request->hasSession()) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         return response()->json([
             'message' => 'Logout successful.',

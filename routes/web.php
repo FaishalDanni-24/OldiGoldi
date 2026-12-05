@@ -1,4 +1,5 @@
 <?php
+
 use Illuminate\Support\Facades\Route;
 
 Route::get('/register', function () {
@@ -17,6 +18,10 @@ Route::get('/', function () {
     return view('home');
 });
 
+Route::get('/detail', function () {
+    return redirect('/explore');
+});
+
 Route::get('/detail/{product}', function ($product) {
     return view('detail', ['product_id' => $product]);
 });
@@ -25,7 +30,7 @@ Route::get('/checkout', function () {
     return view('checkout');
 });
 
-Route::prefix('admin')->name('admin.')->middleware('web')->group(function () {
+Route::prefix('admin')->name('admin.')->middleware(['web', 'admin'])->group(function () {
     Route::view('/', 'admin.dashboard')->name('dashboard');
     Route::view('/produk', 'admin.products.index')->name('products');
     Route::view('/produk/tambah', 'admin.products.form')->name('products.create');

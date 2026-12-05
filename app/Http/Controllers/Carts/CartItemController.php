@@ -11,7 +11,6 @@ use App\Models\Carts\CartItem;
 use App\Models\Products\Product;
 use App\Services\CartService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class CartItemController extends Controller
 {
@@ -23,11 +22,22 @@ class CartItemController extends Controller
         $cart = $this->cartService->getOrCreateCart($request->user());
         $product = Product::findOrFail($validated['product_id']);
 
-        if ($product->stock < ($validated['quantity'] ?? 1)) {
+        $quantity = $validated['quantity'] ?? 1;
+
+        // Active product only; stock must cover existing cart quantity + addition.
+        if ($product->product_status !== Product::STATUS_ACTIVE) {
+            return response()->json(['message' => 'Product is not available.'], 422);
+        }
+
+        $existingQuantity = CartItem::where('cart_id', $cart->cart_id)
+            ->where('product_id', $validated['product_id'])
+            ->value('quantity') ?? 0;
+
+        if ((int) $product->stock < ((int) $existingQuantity + $quantity)) {
             return response()->json(['message' => 'Insufficient stock.'], 422);
         }
 
-        $item = $this->cartService->addItem($cart, $validated['product_id'], $validated['quantity'] ?? 1);
+        $item = $this->cartService->addItem($cart, $validated['product_id'], $quantity);
 
         return response()->json(['data' => new CartItemResource($item->load('product'))], 201);
     }

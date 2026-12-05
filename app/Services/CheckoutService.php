@@ -87,13 +87,13 @@ class CheckoutService
                 'shipping_cost' => $shippingCost,
                 'discount_amount' => $discount,
                 'total_amount' => $total,
-                'recipient_name' => $shippingSnapshot['recipient_name'] ?? $address->recipient_name,
-                'recipient_phone' => $shippingSnapshot['recipient_phone'] ?? $address->recipient_phone,
-                'shipping_address_line' => $shippingSnapshot['shipping_address_line'] ?? $address->address_line,
-                'shipping_district' => $shippingSnapshot['shipping_district'] ?? $address->district,
-                'shipping_city' => $shippingSnapshot['shipping_city'] ?? $address->city,
-                'shipping_province' => $shippingSnapshot['shipping_province'] ?? $address->province,
-                'shipping_postal_code' => $shippingSnapshot['shipping_postal_code'] ?? $address->postal_code,
+                'recipient_name' => $this->pick($shippingSnapshot, 'recipient_name', $address->recipient_name),
+                'recipient_phone' => $this->pick($shippingSnapshot, 'recipient_phone', $address->recipient_phone),
+                'shipping_address_line' => $this->pick($shippingSnapshot, 'shipping_address_line', $address->address_line),
+                'shipping_district' => $this->pick($shippingSnapshot, 'shipping_district', $address->district),
+                'shipping_city' => $this->pick($shippingSnapshot, 'shipping_city', $address->city),
+                'shipping_province' => $this->pick($shippingSnapshot, 'shipping_province', $address->province),
+                'shipping_postal_code' => $this->pick($shippingSnapshot, 'shipping_postal_code', $address->postal_code),
                 'customer_note' => $customerNote,
             ]);
 
@@ -121,6 +121,16 @@ class CheckoutService
 
             return $order->fresh(['items', 'payment']);
         });
+    }
+
+    /**
+     * Use a non-empty snapshot value, otherwise fall back (empty string must not override).
+     */
+    protected function pick(array $snapshot, string $key, ?string $default): ?string
+    {
+        $value = $snapshot[$key] ?? null;
+
+        return ($value === null || $value === '') ? $default : $value;
     }
 
     protected function generateOrderNumber(): string

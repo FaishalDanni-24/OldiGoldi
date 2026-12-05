@@ -3,9 +3,9 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Support\Str;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class ProductSeeder extends Seeder
 {
@@ -35,8 +35,8 @@ class ProductSeeder extends Seeder
             'product_name' => 'PalmPilot',
             'condition_grade' => 'for_parts',
             'price' => 250000,
-            'stock' => 0,
-            'product_status' => 'sold_out',
+            'stock' => 1,
+            'product_status' => 'active',
         ]);
     }
 }

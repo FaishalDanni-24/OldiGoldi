@@ -15,11 +15,11 @@ class CheckoutRequest extends FormRequest
     {
         return [
             'address_id' => ['required', 'integer', 'exists:addresses,address_id'],
-            'recipient_name' => ['sometimes', 'string', 'max:120'],
-            'recipient_phone' => ['sometimes', 'string', 'max:30'],
-            'shipping_address_line' => ['sometimes', 'string', 'max:500'],
+            'recipient_name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'recipient_phone' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'shipping_address_line' => ['sometimes', 'nullable', 'string', 'max:500'],
             'shipping_district' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'shipping_city' => ['sometimes', 'string', 'max:100'],
+            'shipping_city' => ['sometimes', 'nullable', 'string', 'max:100'],
             'shipping_province' => ['sometimes', 'nullable', 'string', 'max:100'],
             'shipping_postal_code' => ['sometimes', 'nullable', 'string', 'max:15'],
             'customer_note' => ['sometimes', 'nullable', 'string'],

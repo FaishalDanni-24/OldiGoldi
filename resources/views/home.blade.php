@@ -148,15 +148,15 @@
                     <button type="button" class="heart" aria-label="Simpan ke favorit">
                         <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
                     </button>
-                    <button type="button" class="add-cart" data-product-id="${p.product_id}" ${ready ? '' : 'disabled'}>
-                        ${ready ? 'Tambah ke keranjang' : 'Tidak tersedia'}
-                    </button>
+                    <a href="/detail/${p.product_id}" class="add-cart" ${ready ? '' : 'aria-disabled="true"'}>
+                        ${ready ? 'Lihat detail' : 'Tidak tersedia'}
+                    </a>
                 </div>
                 <div class="product-body">
                     <div class="product-meta">
                         <span class="cat">${category}</span>
                     </div>
-                    <h3>${p.product_name}</h3>
+                    <h3><a href="/detail/${p.product_id}">${p.product_name}</a></h3>
                     <div class="price-row">
                         <span class="price">${window.OG.api.formatRp ? window.OG.api.formatRp(price) : 'Rp ' + price}</span>
                     </div>
@@ -164,27 +164,7 @@
                 </div>
             `;
 
-            // Wire add-to-cart button
-            const addBtn = article.querySelector('.add-cart');
-            if (addBtn && ready) {
-                addBtn.addEventListener('click', async function () {
-                    const token = localStorage.getItem('oldigoldi_token');
-                    if (!token) {
-                        window.location.href = '/login';
-                        return;
-                    }
-                    try {
-                        const res = await window.OG.api.addToCart(p.product_id, 1);
-                        if (res.ok) {
-                            window.OG.dom.toast('Produk ditambahkan ke keranjang', 'success');
-                        } else {
-                            window.OG.dom.toast(res.data?.message || 'Gagal menambahkan ke keranjang', 'error');
-                        }
-                    } catch (e) {
-                        window.OG.dom.toast('Gagal menambahkan ke keranjang', 'error');
-                    }
-                });
-            }
+            // Card links to product detail (/detail/{id}); cart lives on the detail page.
 
             grid.appendChild(article);
         });
