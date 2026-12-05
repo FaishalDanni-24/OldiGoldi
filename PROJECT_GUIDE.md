@@ -2,7 +2,7 @@
 
 > **Purpose:** Single reference document for future development sessions. Summarizes project state, all changes made, open tasks, and relevant documentation.
 >
-> **Last updated:** 2026-12-04
+> **Last updated:** 2026-12-05
 > **Stack:** Laravel 13 / PHP 8.3 / MySQL (dev) / SQLite (tests) + Blade + Tailwind CSS v4 + Vite
 > **Domain:** E-commerce for used electronics (Final Semester E-Commerce assignment)
 > **Branch:** `Integration` (current); previously on `logika` (backend-only branch). All changes are uncommitted on `Integration`.
@@ -16,6 +16,11 @@
 - **Developers:** Syahrial Ahmad Yusuf (3337240008), Faishal Danni (3337240072)
 - **Scope (this guide):** Backend + Database + Frontend (Blade / Vite / Tailwind). Previously backend-only; frontend is now in scope and connected to the `/api/v1` backend.
 - **Architecture:** Laravel MVC with API-first design (`/api/v1` prefix) for the backend, and server-rendered Blade views for the frontend. Public views (home, explore, detail) fetch data from `/api/v1` via JavaScript after page load. Authenticated views (checkout, cart, orders, admin) require a Sanctum token obtained via `/api/v1/auth/login` or `/api/v1/auth/register`.
+
+### Language
+- **Frontend (Blade views) uses Indonesian (Bahasa Indonesia)** — UI text, buttons, toasts, form labels/messages, admin screens (e.g. "Masuk", "Tambah ke keranjang", "Bayar", "Pesanan", "Kembali ke explore"). `<html lang="id">`.
+- **Backend + everything else uses English** — API JSON `message`s/errors, PHP/`FormRequest` validation strings, code, comments, this guide. (Note: some `FormRequest` messages are Indonesian, e.g. `RegisterRequest`, `LoginRequest`.)
+- **Data is not translated** — `product_name`, `category_name`, `product_description`, `recipient_*`, etc. are stored/displayed as entered. **Money is IDR.**
 
 ### Key directories
 ```
@@ -194,12 +199,33 @@ npm run build   # Vite production build
 - **Data connection:** All views previously used hardcoded mock data (`@php` blocks). These have been replaced with JS-driven API fetching. The `product-card` HTML structure is replicated in JS for rendering.
 - **Build tooling:** Vite (`vite.config.js`) with `laravel-vite-plugin`; `package.json` scripts: `build` (`vite build`), `dev` (`vite`); `composer.json` `dev` script runs `php artisan serve` + `queue:listen` + `npm run dev` concurrently
 
+### Section L — Frontend routing, `@push`, auth hardening, checkout inputs (recent)
+
+**`routes/web.php`:**
+- **`GET /detail`** (no id) → `redirect('/explore')`; **`GET /detail/{product}`** → `detail.blade`. **`GET /checkout`** public page + JS token→`/login`. **No server auth on `GET /checkout`.**
+- **`/admin` group `middleware(['web','admin'])`** (+`web`). **`admin` = `EnsureAdmin` `role_id===1`.** **Guest `/admin`→403**, `role_id=2`→403, `role_name==='admin'` w/o `role_id=1`→403, `role_id=1`→200. **`/admin` no longer public** (no sensitive data was server-rendered, but page itself is gated).
+- **`POST /api/v1/auth/login`** `middleware('web')` + `withoutMiddleware(ValidateCsrfToken)`. Returns Sanctum token **and** `Auth::guard('web')->login` + session `regenerate`. **`POST /api/v1/auth/logout`** `web`-logout + `invalidate` + `regenerateToken`. **`SANCTUM_STATEFUL_DOMAINS`.**
+- `routes/api.php` `PATCH /orders/{order}/status` `admin`; `POST /orders/{order}/payments` + `POST /orders/{order}/shipment` route-model `Order`.
+
+**Blade `@push` / `@stack` / `@section`:**
+- **`@push('scripts')` must be `@endpush`’d and `@stack('scripts')` rendered after `@endsection`; pages keep `@push` correctly ordered.** `app.js` loaded **without `defer`, before `@stack('scripts')`.** `public` `app.js` + `resources`.
+- **JS template literal + Blade collision:** `href="{{ url('/x') }}/" + ${id}` is invalid; use **`href="{{ url('/x') }}/${id}"`** inside `container.innerHTML`. **No `${{ ... }}`** (Blade `{{ }}` inside JS `${}`). 
+- **No `<a href="URL" + pid>`** (stray `+=""`/`pid` attrs; empty `/detail/`→`/explore`).
+- **`layouts/app.blade.php`:** **Login `<a href="{{ url('/login') }}">`.** **`nav-bag` `<a href="{{ url('/checkout') }}">`.** `@hasSection('search')`. `@stack`.
+- **`home` card:** no `.add-cart`; **`/detail/{product_id}` + “Lihar detail” + name link.** add-to-cart on `detail`. `@push('scripts')`.
+- **`explore` card:** `<a href="{{ url('/detail') }}/${p.product_id}" class="add-cart">Lihar detail</a>` + name; **not** `+` outside `href`. 
+- **`detail.blade`:** **one** `.back-link` (`href="{{ url('/explore') }}"`); no JS duplicate; `#detail-container` **no `detail-grid`**; inner `<div class="detail-grid">`. `@push('scripts')`. 
+- **`checkout.blade` `@push`** + `checkout-pay-btn`; sends `address_id`,`shipping_cost:0`,`discount_amount:0`,`recipient_name:''`,`recipient_phone:''`,`shipping_address_line:''`,`shipping_city:''`,`shipping_province:''`,`customer_note:''`. **`shipping_cost`/`discount_amount` ignored server-side.** `POST /checkout`→`POST /orders/{id}/payments`→`payment_url`. 
+- **Laravel `ConvertEmptyStringsToNull`:** `''`→`null`; `CheckoutRequest` fields **`nullable`**. 
+- **`OG.onAuthExpired`** default `/login`. `addToCart`→`/login`. `formatRp` IDR. 
+- **`SANCTUM_STATEFUL_DOMAINS`** host list. `APP_URL`. `URL::forceScheme`. `npm run build`. 
+
 ### Section K — Tests
 - `tests/TestCase.php`: added `RefreshDatabase`
 - Feature + unit tests; project uses **Pest** runner (PHPUnit-style classes + `test_*`, `artisan make:test`)
 - `notifications` table migration (for notification layer)
 - phpunit.xml: emptied credential env vars for deterministic tests
-- **81 tests, 221 assertions, all passing.** New phase tests use `Http::fake()` + `Http::preventStrayRequests` + `Notification::fake` (no real APIs): AuthTest, AdminOrdersTest, OrderStatusAuthorizationTest, OrderPolicyTest, CheckoutSecurityTest, PaymentControllerTest, ShipmentControllerTest
+- **86 tests, 258 assertions, all passing.** New phase tests use `Http::fake()` + `Http::preventStrayRequests` + `Notification::fake` (no real APIs): AuthTest, AdminOrdersTest, OrderStatusAuthorizationTest, OrderPolicyTest, CheckoutSecurityTest, PaymentControllerTest, ShipmentControllerTest, UserFlowTest, AdminRouteTest
 
 ### Integration Plan — Phases 0–8
 - **Phase 0:** Config & env alignment (DOKU + Biteship keys in .env.example + config/services.php)
@@ -209,7 +235,7 @@ npm run build   # Vite production build
 - **Phase 4:** Biteship sync + webhook (syncTracking rewritten, VerifyTrackingSignature for Biteship, handleWebhook, commands)
 - **Phase 5:** Webhook registration & IP allowlist (verified public routes, 200 probes, index migration)
 - **Phase 6:** Data model migrations (provider_tracking_id, product dimensions, provider_order_id index)
-- **Phase 7:** Tests & sandbox validation (mocked HTTP unit tests, DOKU/Biteship-shaped payloads, `Http::fake()`, 81 tests / 221 assertions passing)
+- **Phase 7:** Tests & sandbox validation (mocked HTTP unit tests, DOKU/Biteship-shaped payloads, `Http::fake()`, 86 tests / 258 assertions passing)
 - **Phase 8:** Hardening (ExternalServiceException, 502 handling, timestamp freshness, replay protection, rate limiting)
 
 ### End-to-End Verification (real sandbox APIs)
@@ -371,7 +397,7 @@ SANCTUM_STATEFUL_DOMAINS=localhost,oldigoldi.test
 - Shipments: `POST /api/v1/orders/{order}/shipment` (route `{order}` authoritative + authz + `paid`/`processing` guard + atomic + order→`shipped`; body `order_id` optional/ignored; `order-state`→422; Biteship→502+rollback; `courier_company`+`courier_type`), `GET /api/v1/shipments/{shipment}`, `POST /api/v1/shipments/{shipment}/track` (authz; order→`delivered`+`ShipmentDelivered`), `POST /api/v1/shipments/{shipment}/cancel` (authz; local), `GET /api/v1/shipments/{shipment}/tracking-events`
 - **Chats:** `GET/POST /api/v1/conversations`, `GET /api/v1/conversations/{id}`, `POST /api/v1/conversations/{id}/close`, `GET/POST /api/v1/conversations/{id}/messages`, `PATCH /api/v1/chat-messages/{id}/read` — **NOT to be implemented** (see Notes, item 13); merchant contact is exposed via a contact popup / prompt of the merchant phone/WhatsApp number instead.
 
-### Admin (admin middleware; admin = `role_id===1`)
+### Admin (admin middleware; admin = `role_id===1`; `/admin` web `middleware(['web','admin'])`, `GET /admin` `role_id===1`, `POST /api/v1/auth/login` starts web session + `SANCTUM_STATEFUL_DOMAINS`)
 - `GET /api/v1/admin/orders` (all users' orders; `OrderController@adminIndex`; paginated `per_page`; `items/payment/shipments/customer.role`; `{"data":[...]}`; `OG.api.adminOrders`; admin orders view)
 - `GET /api/v1/admin/users`, `GET /api/v1/admin/users/{user}`, `PATCH /api/v1/admin/users/{user}/status`, `PATCH /api/v1/admin/users/{user}/role`
 - `GET/POST/GET/PUT/DELETE /api/v1/roles`
@@ -381,8 +407,10 @@ SANCTUM_STATEFUL_DOMAINS=localhost,oldigoldi.test
 - `POST /api/v1/tracking/webhook/{provider}` (Biteship)
 
 ### Web (browser)
-- `GET /` → welcome
-- `GET /login`, `GET /register`, `GET /explore`, `GET /detail`, `GET /checkout`
+- `GET /` → `home`
+- `GET /login`, `GET /register`, `GET /explore`, `GET /checkout`
+- `GET /detail` → redirect `/explore`; `GET /detail/{product}` → `detail`
+- `GET /admin` → `role_id===1`; `GET /admin`→403 otherwise
 - `GET /admin` → `admin.dashboard`; `/admin/produk`, `/admin/produk/tambah`, `/admin/cek-tes`, `/admin/pesanan`, `/admin/pengaturan`
 - `GET /payment/return`, `/payment/finish`, `/payment/cancel`
 
@@ -438,6 +466,13 @@ SANCTUM_STATEFUL_DOMAINS=localhost,oldigoldi.test
 - **Notifications `ShouldQueue`:** `ShipmentDeliveredNotification`, `PaymentSucceededNotification` need a queue worker (`queue:work`); `notifications` table.
 - **`composer audit`:** 21 pre-existing advisories / 4 packages; not bumped.
 - **Laravel Boost** added `require-dev`; `_boost/browser-logs` route + `boost.json`; dev-only, no prod runtime.
+- **`GET /checkout` page is public** (JS `token`→`/login`); only `POST /api/v1/checkout` needs auth. **`/admin` server-side `role_id===1`.**
+- **`/admin` token-SPA note:** server-side `/admin` relies on **web session**, not `localStorage` Bearer; **`POST /api/v1/auth/login` starts `web` session**; **`SANCTUM_STATEFUL_DOMAINS`** must include app host; `SESSION_*`, `APP_URL`; `sanctum/csrf-cookie`. (Not `auth:sanctum` on `/admin`.)
+- **`GET /api/v1/me` no `load('role')`** (still open); `GET /api/v1/auth/me` loads. 
+- **`OG.onAuthExpired` default `/login`.** 
+- **`ConvertEmptyStringsToNull` + `CheckoutRequest nullable`.** 
+- **Checkout insufficient-stock / inactive-product `422`.** **Finding: raw console error + toast presentation** still open (rejection correct); `POST /api/v1/cart/items` `422`. 
+- **`OrderStatusService` no transition matrix**; order `shipped`/`delivered` require `paid`/`processing` shipment etc.; **can't proceed past checkout to `paid`/`tracking` in UI without live DOKU webhook + cloudflared** (postponed; covered by `Http::fake` + simulated `paid`).
 - **Chat feature:** Not implemented (replaced by contact popup per project requirements).
 
 ### Known issues
@@ -453,7 +488,7 @@ SANCTUM_STATEFUL_DOMAINS=localhost,oldigoldi.test
 - Tests use SQLite in-memory (`phpunit.xml`). MySQL-specific features (MODIFY COLUMN, CHECK constraints, functional indexes) are guarded by driver checks.
 - `phpunit.xml` empties all credential env vars so tests never hit real APIs.
 - Unit tests (PaymentGatewayServiceTest, TrackingServiceTest) explicitly set credentials + use `Http::fake()`.
-- **81 tests, 221 assertions, all passing.**
+- **86 tests, 258 assertions, all passing.**
 
 ---
 
