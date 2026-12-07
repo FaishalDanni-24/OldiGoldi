@@ -103,3 +103,8 @@ body.auth-open .auth-card { transform: none; }
 @media (prefers-reduced-motion: reduce) {
     .user-dropdown { animation: none; }
 }
+
+/* PERBAIKAN KARTU PRODUK (tombol "Lihat detail" berupa link) */
+.product-card .product-photo a.add-cart { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
+.product-card .product-photo a.add-cart[disabled], .product-card .product-photo a.add-cart[aria-disabled="true"] { background: #c9d3e4; color: #6b7690; cursor: not-allowed; pointer-events: none; }
+.product-card .product-body h3 a { color: inherit; text-decoration: none; }

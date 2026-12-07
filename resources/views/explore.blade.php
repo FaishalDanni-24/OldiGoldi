@@ -13,7 +13,7 @@
     <div class="explore-hero-text">
         <span class="pill-outline">Pilihan terbaru</span>
         <h1>Upgrade teknologimu, bukan pengeluaranmu.</h1>
-        <p>Perangkat pilihan yang sudah diperiksa.</p>
+        <p>Perangkat pilihan yang sudah diperiksa, dibersihkan, dan siap menemani aktivitasmu.</p>
         <a href="#" class="btn btn-white">Lihat koleksi
             <svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </a>
@@ -59,15 +59,13 @@
         const stock = Number(p.stock || 0);
         const ready = stock > 0;
         const badge = p.condition_grade ? p.condition_grade.replace(/_/g, ' ') : '';
+        const oldPrice = Number(p.old_price || 0);
+        const discount = oldPrice > price ? Math.round((1 - price / oldPrice) * 100) : 0;
 
         const article = document.createElement('article');
         article.className = 'product-card';
         article.innerHTML = `
             <div class="product-photo">
-                ${badge ? '<span class="badge">' + badge + '</span>' : ''}
-                <button type="button" class="heart" aria-label="Simpan ke favorit">
-                    <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
-                </button>
                 <a href="{{ url('/detail') }}/${p.product_id}" class="add-cart" ${ready ? '' : 'disabled'}>
                     ${ready ? 'Lihat detail' : 'Tidak tersedia'}
                 </a>
@@ -79,6 +77,7 @@
                 <h3><a href="{{ url('/detail') }}/${p.product_id}">${p.product_name}</a></h3>
                 <div class="price-row">
                     <span class="price">${window.OG.api.formatRp ? window.OG.api.formatRp(price) : 'Rp ' + price}</span>
+                    ${discount > 0 ? '<span class="price-old">Rp ' + oldPrice.toLocaleString('id-ID') + '</span><span class="discount">-' + discount + '%</span>' : ''}
                 </div>
                 <span class="status ${ready ? 'ok' : 'no'}">${ready ? 'Tersedia' : 'Tidak tersedia'}</span>
             </div>

@@ -69,19 +69,26 @@
 .opt:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(32, 99, 219, .2); }
 .opt.active { background: var(--blue-700); color: #fff; }
 
-.detail-actions { margin-top: 26px; display: flex; gap: 12px; }
+.detail-actions { margin-top: 26px; display: flex; flex-direction: column; gap: 12px; }
 .detail-add {
-    flex: 1; height: 44px; border: 0; border-radius: 12px;
+    flex: none; width: 100%; height: 54px; border: 0; border-radius: 14px;
     display: flex; align-items: center; justify-content: center; gap: 10px;
-    background: var(--blue-700); color: #fff; font: 700 14px var(--font-body); cursor: pointer;
+    background: var(--blue-700); color: #fff; font: 700 15px var(--font-body); cursor: pointer;
 }
 .detail-add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .detail-add:hover { background: var(--blue-900); transform: translateY(-2px); box-shadow: 0 12px 24px rgba(21, 89, 214, .3); }
 .detail-add:disabled { background: #c9d3e4; color: var(--muted); cursor: not-allowed; transform: none; box-shadow: none; }
-.fav-btn { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--ink); cursor: pointer; }
-.fav-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-.fav-btn:hover { color: #e03b5a; transform: scale(1.1); box-shadow: 0 8px 18px rgba(224, 59, 90, .25); }
-.fav-btn:hover svg { fill: currentColor; }
+
+/* Tombol "Tambah ke Keranjang": ukuran sama dengan Checkout, warna dibalik */
+.detail-cart {
+    flex: none; width: 100%; height: 54px; border: 0; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    background: #fff; color: var(--blue-700); font: 700 15px var(--font-body); cursor: pointer;
+    transition: background-color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+.detail-cart svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.detail-cart:hover { background: #eaf2ff; transform: translateY(-2px); box-shadow: 0 12px 24px rgba(21, 89, 214, .2); }
+.detail-cart:disabled { background: #c9d3e4; color: var(--muted); cursor: not-allowed; transform: none; box-shadow: none; }
 
 .perks { margin-top: 24px; padding: 14px; border-radius: 18px; background: rgba(255, 255, 255, .65); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .perk { display: flex; align-items: flex-start; gap: 12px; padding: 8px 10px; border-radius: 12px; transition: background-color .2s ease; }
@@ -118,5 +125,5 @@
     .seller-contact { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .back-link, .back-link svg, .thumb .ph, .contact-icon, .opt, .detail-add, .fav-btn { transition: none; }
+    .back-link, .back-link svg, .thumb .ph, .contact-icon, .opt, .detail-add, .detail-cart { transition: none; }
 }

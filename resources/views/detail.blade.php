@@ -97,11 +97,11 @@
 
                     <div class="detail-actions">
                         <button type="button" class="detail-add" id="detail-add-to-cart" ${ready ? '' : 'disabled'}>
-                            ${ready ? 'Tambah ke keranjang' : 'Tidak tersedia'}
-                            <svg viewBox="0 0 24 24"><path d="M6 8h12l1 13H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+                            ${ready ? 'Checkout' : 'Tidak tersedia'}
                         </button>
-                        <button type="button" class="fav-btn" aria-label="Simpan ke favorit">
-                            <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+                        <button type="button" class="detail-cart" ${ready ? '' : 'disabled'}>
+                        Tambah ke Keranjang
+                        <svg viewBox="0 0 24 24"><path d="M6 8h12l1 13H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
                         </button>
                     </div>
 

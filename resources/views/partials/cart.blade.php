@@ -8,7 +8,13 @@
         </a>
     </div>
 
-    @if (count($cartItems))
+    @if (! $loggedIn)
+        <div class="cart-empty">
+            <h3>Login menggunakan keranjang</h3>
+            <p>Kamu harus login untuk mendapatkan akses lebih</p>
+            <a href="{{ url('/register') }}" class="cart-checkout">Buat Akun</a>
+        </div>
+    @elseif (count($cartItems))
         <div class="cart-items">
             @foreach ($cartItems as $item)
                 <div class="cart-item">
