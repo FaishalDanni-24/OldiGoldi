@@ -78,12 +78,8 @@
                     Login
                 </a>
             @endif
-
-            <a href="{{ $cartOpen ? $link() : $link(['keranjang' => 1]) }}" class="nav-bag" aria-label="Keranjang">
+            <a href="{{ url('/checkout') }}" class="nav-bag" aria-label="Keranjang">
                 <svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 8h12l1 13H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
-                @if ($cartOpen && $cartCount > 0)
-                    <span class="bag-count">{{ $cartCount }}</span>
-                @endif
             </a>
         </div>
     </div>
@@ -95,11 +91,8 @@
     @yield('content')
 </main>
 
-@include('partials.cart')
+<script src="{{ asset('js/app.js') }}"></script>
 
-@if ($loggedIn)
-    @include('partials.settings')
-@endif
-
+@stack('scripts')
 </body>
 </html>

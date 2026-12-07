@@ -17,7 +17,7 @@ class ShipmentTrackingEventController extends Controller
     public function index(Shipment $shipment): JsonResponse
     {
         $user = request()->user();
-        if (! $user || ($shipment->order->customer_id !== $user->user_id && $user->role?->role_name !== 'admin')) {
+        if (! $user || ($shipment->order->customer_id !== $user->user_id && ! $user->isAdmin())) {
             abort(403);
         }
 

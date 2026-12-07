@@ -3,13 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Register</title>
+    <title>Register | OLDI.</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="{{ asset('css/register.css') }}">
+    <script src="{{ asset('js/app.js') }}"></script>
 </head>
 <body>
-<form class="card" onsubmit="return false">
+<form class="card" id="register-form">
     <h1>Register</h1>
     <p class="subtitle">Buat Akun agar bisa login di web kami.</p>
 
@@ -17,62 +18,73 @@
         <h3>Pembuatan Akun</h3>
         <small>Isi semua informasi yang diperlukan</small>
 
+        <div class="field"><i class="bi bi-person-fill"></i>
+            <input type="text" id="name" name="name" placeholder="Nama lengkap" required>
+        </div>
         <div class="field"><i class="bi bi-envelope"></i>
-            <input type="email" name="email" placeholder="@gmail">
+            <input type="email" id="email" name="email" placeholder="email@gmail.com" required>
         </div>
         <div class="field"><i class="bi bi-telephone-fill"></i>
-            <input type="text" name="phone" placeholder="Nomor telepon">
+            <input type="text" id="phone" name="phone_number" placeholder="Nomor telepon">
         </div>
         <div class="field"><i class="bi bi-lock-fill"></i>
-            <input type="password" name="password" placeholder="Password">
+            <input type="password" id="password" name="password" placeholder="Password" required minlength="6">
         </div>
-
-        <h3 style="margin-top:30px">Social network</h3>
-        <small>Isi informasi jaringan sosial yang ingin Anda gunakan</small>
-
-        <div id="social-list">
-            <div class="row">
-                <div class="field"><i class="bi bi-skype"></i>
-                    <select name="social[0][type]">
-                        <option>Skype</option>
-                        <option>Facebook</option>
-                        <option>Instagram</option>
-                    </select>
-                </div>
-                <div class="field">
-                    <input type="text" name="social[0][profile]" placeholder="@profile">
-                </div>
-            </div>
+        <div class="field"><i class="bi bi-lock-fill"></i>
+            <input type="password" id="password_confirm" name="password_confirmation" placeholder="Konfirmasi password" required minlength="6">
         </div>
-
-        <button type="button" class="add-more" id="add-more">
-            <i class="bi bi-plus-lg"></i> Add More
-        </button>
     </div>
 
+    <div class="error" id="register-error" style="display:none; margin-bottom: 12px;"></div>
+
     <div class="actions">
-        <button type="submit" class="btn-next">Go Next →</button>
+        <button type="submit" class="btn-next" id="register-btn">Daftar →</button>
     </div>
 </form>
 
 <script>
-    let i = 1;
-    document.getElementById('add-more').addEventListener('click', () => {
-        document.getElementById('social-list').insertAdjacentHTML('beforeend', `
-            <div class="row">
-                <div class="field"><i class="bi bi-facebook"></i>
-                    <select name="social[${i}][type]">
-                        <option>Facebook</option>
-                        <option>Skype</option>
-                        <option>Instagram</option>
-                    </select>
-                </div>
-                <div class="field">
-                    <input type="text" name="social[${i}][profile]" placeholder="@profile">
-                </div>
-            </div>`);
-        i++;
-    });
+document.getElementById('register-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const btn = document.getElementById('register-btn');
+    const errorEl = document.getElementById('register-error');
+
+    const password = document.getElementById('password').value;
+    const passwordConfirm = document.getElementById('password_confirm').value;
+
+    if (password !== passwordConfirm) {
+        errorEl.textContent = 'Konfirmasi password tidak cocok.';
+        errorEl.style.display = 'block';
+        return;
+    }
+
+    errorEl.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Mendaftar...';
+
+    try {
+        const res = await window.OG.api.register({
+            name: document.getElementById('name').value,
+            email: document.getElementById('email').value,
+            password: password,
+            password_confirmation: passwordConfirm,
+            phone_number: document.getElementById('phone').value,
+        });
+
+        if (res.ok) {
+            localStorage.setItem('oldigoldi_token', res.data.token);
+            window.location.href = '/';
+        } else {
+            errorEl.textContent = res.data?.message || 'Pendaftaran gagal';
+            errorEl.style.display = 'block';
+        }
+    } catch (err) {
+        errorEl.textContent = 'Terjadi kesalahan. Coba lagi nanti.';
+        errorEl.style.display = 'block';
+    }
+
+    btn.disabled = false;
+    btn.textContent = 'Daftar →';
+});
 </script>
 </body>
 </html>

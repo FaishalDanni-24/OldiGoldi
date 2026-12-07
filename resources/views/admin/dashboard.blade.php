@@ -10,64 +10,98 @@
 @endsection
 
 @section('content')
-@php
-    // Data contoh. Nanti diganti dari database.
-    $stats = [
-        ['Total produk', '128', '+6 minggu ini'],
-        ['Pesanan baru', '23', '8 perlu dikemas'],
-        ['Menunggu inspeksi', '9', '3 prioritas'],
-        ['Pendapatan bulan ini', 'Rp 86,4 jt', '+12% dari bulan lalu'],
-    ];
-    $orders = [
-        ['#OLD-1042', 'Budi Santoso', 'MacBook Pro M1',     'Rp 11.652.000', 'Dikemas',            'info'],
-        ['#OLD-1041', 'Sinta Dewi',   'iPhone 12 128GB',    'Rp 6.452.000',  'Menunggu pembayaran', 'warn'],
-        ['#OLD-1040', 'Raka Pratama', 'Sony WH-1000XM4',    'Rp 2.552.000',  'Dikirim',             'ok'],
-        ['#OLD-1039', 'Lina Marlina', 'Canon EOS 80D Body', 'Rp 7.552.000',  'Selesai',             ''],
-    ];
-    $queue = [['iPhone 12 128GB', 'Smartphone', 22], ['Canon EOS 80D Body', 'Kamera', 9], ['Sony WH-1000XM4', 'Audio', 28]];
-@endphp
-
-<div class="stats">
-    @foreach ($stats as [$label, $value, $note])
-        <article class="card stat"><small>{{ $label }}</small><strong>{{ $value }}</strong><span>{{ $note }}</span></article>
-    @endforeach
-</div>
-
-<div class="split">
-    <section class="card">
-        <div class="card-head">
-            <h2>Pesanan terbaru</h2>
-            <a href="{{ route('admin.orders') }}" class="btn">Lihat semua</a>
-        </div>
-        <div class="table-wrap">
-            <table>
-                <thead><tr><th>ID</th><th>Pelanggan</th><th>Barang</th><th>Total</th><th>Status</th></tr></thead>
-                <tbody>
-                @foreach ($orders as $o)
-                    <tr>
-                        <td class="num">{{ $o[0] }}</td><td>{{ $o[1] }}</td><td class="muted">{{ $o[2] }}</td>
-                        <td class="num">{{ $o[3] }}</td><td><span class="pill {{ $o[5] }}">{{ $o[4] }}</span></td>
-                    </tr>
-                @endforeach
-                </tbody>
-            </table>
-        </div>
-    </section>
-
-    <section class="card">
-        <div class="card-head">
-            <h2>Antrean inspeksi</h2>
-            <a href="{{ route('admin.inspections') }}" class="btn">Buka</a>
-        </div>
-        <div class="queue">
-            @foreach ($queue as [$name, $cat, $done])
-                <a href="{{ route('admin.inspections') }}" class="q-item">
-                    <strong>{{ $name }}</strong>
-                    <small>{{ $cat }} &middot; {{ $done }}/30 titik</small>
-                    <progress class="bar" value="{{ $done }}" max="30"></progress>
-                </a>
-            @endforeach
-        </div>
-    </section>
-</div>
+<div id="admin-dashboard-container">
+    </div>
 @endsection
+
+@push('scripts')
+<script>
+// Admin Dashboard — fetch user profile + orders from API
+(async function () {
+    const container = document.getElementById('admin-dashboard-container');
+
+    const token = localStorage.getItem('oldigoldi_token');
+    if (!token) {
+        container.innerHTML = '<div class="card"><h2>Login diperlukan</h2><p>Silakan login untuk mengakses halaman admin.</p><a href="/login" class="btn btn-primary">Masuk</a></div>';
+        return;
+    }
+
+    try {
+        const [meRes, ordersRes] = await Promise.all([
+            window.OG.api.me(),
+            window.OG.api.orders({ per_page: 10 }),
+        ]);
+
+        if (!meRes.ok || !meRes.data) throw new Error('Gagal memuat profil');
+        const user = meRes.data.data;
+
+        if (!user.role || user.role.role_id !== 1) {
+            container.innerHTML = '<div class="card"><h2>Akses ditolak</h2><p>Halaman ini hanya untuk administrator.</p></div>';
+            return;
+        }
+
+        const orders = (ordersRes.ok && ordersRes.data) ? (ordersRes.data.data || []) : [];
+
+        const totalOrders = orders.length;
+        const pending = orders.filter(o => o.order_status === 'pending_payment').length;
+        const processing = orders.filter(o => o.order_status === 'processing' || o.order_status === 'paid').length;
+        const delivered = orders.filter(o => o.order_status === 'delivered' || o.order_status === 'completed').length;
+
+        const revenue = orders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+
+        container.innerHTML = `
+            <div class="stats">
+                <article class="card stat"><small>Total pesanan</small><strong>${totalOrders}</strong><span>Semua status</span></article>
+                <article class="card stat"><small>Menunggu pembayaran</small><strong>${pending}</strong><span>Perlu ditindaklanjuti</span></article>
+                <article class="card stat"><small>Diproses / Dikirim</small><strong>${processing}</strong><span>Sedang diproses</span></article>
+                <article class="card stat"><small>Pendapatan</small><strong>${window.OG.api.formatRp ? window.OG.api.formatRp(revenue) : 'Rp ' + revenue}</strong><span>Dari pesanan Anda</span></article>
+            </div>
+
+            <div class="split">
+                <section class="card">
+                    <div class="card-head">
+                        <h2>Pesanan terbaru</h2>
+                        <a href="{{ route('admin.orders') }}" class="btn">Lihat semua</a>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>ID</th><th>Pelanggan</th><th>Barang</th><th>Total</th><th>Status</th></tr></thead>
+                            <tbody>
+                            ${orders.map(function (o) {
+                                const items = o.items || [];
+                                const itemName = items.length ? items[0].product_name_snapshot || items[0].product_name : '-';
+                                return `
+                                <tr>
+                                    <td class="num">#${o.order_number}</td>
+                                    <td>${o.customer ? o.customer.name : '-'}</td>
+                                    <td class="muted">${itemName}</td>
+                                    <td class="num">${window.OG.api.formatRp ? window.OG.api.formatRp(Number(o.total_amount || 0)) : 'Rp ' + o.total_amount}</td>
+                                    <td><span class="pill ${o.order_status === 'delivered' || o.order_status === 'completed' ? 'ok' : o.order_status === 'pending_payment' ? 'warn' : 'info'}">${o.order_status.replace(/_/g, ' ')}</span></td>
+                                </tr>`;
+                            }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="card">
+                    <div class="card-head">
+                        <h2>Profil Admin</h2>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>Nama:</strong> ${user.name}</p>
+                        <p><strong>Email:</strong> ${user.email}</p>
+                        <p><strong>Role:</strong> ${user.role ? user.role.role_name : '-'}</p>
+                        <p><strong>Status:</strong> ${user.account_status}</p>
+                    </div>
+                </section>
+            </div>
+        `;
+
+    } catch (e) {
+        console.error('Admin dashboard error:', e);
+        container.innerHTML = '<div class="card"><p>Gagal memuat dashboard. Coba lagi nanti.</p></div>';
+    }
+})();
+</script>
+@endpush

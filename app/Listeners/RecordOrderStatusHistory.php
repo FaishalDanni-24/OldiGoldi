@@ -11,10 +11,10 @@ class RecordOrderStatusHistory
     {
         OrderStatusHistory::create([
             'order_id' => $event->order->order_id,
-            'user_id' => null,
+            'user_id' => $event->actor?->user_id,
             'old_status' => $event->oldStatus,
             'new_status' => $event->newStatus,
-            'note' => 'Status changed via event.',
+            'note' => $event->note ?? 'Status changed via event.',
         ]);
     }
 }

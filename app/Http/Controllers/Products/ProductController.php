@@ -27,7 +27,7 @@ class ProductController extends Controller
             ->orderBy($request->string('sort', 'created_at'), $request->string('dir', 'desc'))
             ->paginate($request->integer('per_page', 15));
 
-        return response()->json(ProductResource::collection($products));
+        return response()->json(['data' => ProductResource::collection($products)]);
     }
 
     public function show(Product $product): JsonResponse

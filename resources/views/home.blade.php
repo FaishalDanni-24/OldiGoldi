@@ -5,14 +5,13 @@
 @section('content')
 
 
-{{-- 1. Hero --}}
 <section class="hero">
     <div class="hero-text">
         <span class="pill-dot">Teknologi layak pakai</span>
         <h1>Teknologi hebat, <span class="accent">harga bersahabat.</span></h1>
         <p>Elektronik bekas berkualitas yang telah diperiksa teknisi. Lebih hemat untukmu, lebih baik untuk bumi.</p>
         <div class="hero-actions">
-            <a href="#" class="btn btn-white">Cari perangkat
+            <a href="{{ url('/explore') }}" class="btn btn-white">Cari perangkat
                 <svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
             <a href="#" class="btn btn-ghost">Lihat bestseller</a>
@@ -25,22 +24,12 @@
                 <strong>Laptop &amp; kamera terkurasi</strong>
                 <span>Diuji, dibersihkan, siap dipakai.</span>
             </div>
-            <a href="#" class="arrow" aria-label="Lihat koleksi">
+            <a href="{{ url('/explore') }}" class="arrow" aria-label="Lihat koleksi">
                 <svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
         </div>
     </div>
 </section>
-
-{{-- 2. Produk pilihan --}}
-@php
-    $products = [
-        ['badge' => 'Grade A',        'cat' => 'Smartphone', 'name' => 'iPhone 12 128GB',       'price' => 6299000,  'old' => 7499000,  'ready' => true],
-        ['badge' => 'Like new',       'cat' => 'Laptop',     'name' => 'MacBook Pro M1',        'price' => 11499000, 'old' => 13999000, 'ready' => true],
-        ['badge' => 'Shutter rendah', 'cat' => 'Kamera',     'name' => 'Canon EOS 80D Body',    'price' => 7399000,  'old' => 8299000,  'ready' => true],
-        ['badge' => 'Bestseller',     'cat' => 'Audio',      'name' => 'Sony WH-1000XM4',       'price' => 2399000,  'old' => 2899000,  'ready' => false],
-    ];
-@endphp
 
 <section class="products">
     <div class="section-head">
@@ -48,19 +37,15 @@
             <p class="eyebrow">Pilihan teknisi minggu ini</p>
             <h2>Secondhand, first choice.</h2>
         </div>
-        <a href="#" class="link-arrow">Lihat semua
+        <a href="{{ url('/explore') }}" class="link-arrow">Lihat semua
             <svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </a>
     </div>
 
-    <div class="product-grid">
-        @foreach ($products as $item)
-            <x-product-card :product="$item" />
-        @endforeach
+    <div class="product-grid" id="home-product-grid">
     </div>
 </section>
 
-{{-- 3. OLDI Checked --}}
 <section class="checked">
     <div class="checked-inner">
         <div class="checked-photo">
@@ -82,7 +67,6 @@
     </div>
 </section>
 
-{{-- 4. Kontak --}}
 <section class="contacts">
     <div class="contacts-box">
         <h2>Our Contacts</h2>
@@ -108,11 +92,11 @@
                 <h3>Instagram</h3>
             </a>
 
-            <a href="#" class="contact-card">
+            <a href="https://wa.me/6281234567890" target="_blank" rel="noopener" class="contact-card">
                 <div class="logo-box wa">
                     <svg viewBox="0 0 24 24" width="96" height="96" aria-hidden="true">
                         <path fill="#25d366" d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
-                        <path fill="#fff" transform="translate(6.2 6.2) scale(.48)" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                        <path fill="#fff" transform="translate(6.2 6.2) scale(.48)" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
                     </svg>
                 </div>
                 <h3>WhatsApp</h3>
@@ -131,5 +115,66 @@
     </div>
 </section>
 
+@push('scripts')
+<script>
+// Fetch featured products from the API and render the home product grid
+(async function () {
+    try {
+        const res = await window.OG.api.products({ per_page: 8, in_stock: 'true' });
+        if (!res.ok || !res.data) throw new Error('Failed to load products');
+
+        // Laravel paginated response wraps items in res.data.data
+        const products = res.data.data || [];
+
+        const grid = document.getElementById('home-product-grid');
+        if (!grid) return;
+
+        grid.innerHTML = '';
+
+        products.forEach(function (p) {
+            const category = p.category ? p.category.category_name : 'Elektronik';
+            const price = Number(p.price || 0);
+            const stock = Number(p.stock || 0);
+            const ready = stock > 0;
+            const badge = p.condition_grade ? p.condition_grade.replace(/_/g, ' ') : '';
+            const primary = (p.images && p.images.find(img => img.is_primary)) || p.primary_image;
+            const imageUrl = primary ? primary.image_url : '';
+
+            const article = document.createElement('article');
+            article.className = 'product-card';
+            article.innerHTML = `
+                <div class="product-photo">
+                    ${badge ? '<span class="badge">' + badge + '</span>' : ''}
+                    <button type="button" class="heart" aria-label="Simpan ke favorit">
+                        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+                    </button>
+                    <a href="/detail/${p.product_id}" class="add-cart" ${ready ? '' : 'aria-disabled="true"'}>
+                        ${ready ? 'Lihat detail' : 'Tidak tersedia'}
+                    </a>
+                </div>
+                <div class="product-body">
+                    <div class="product-meta">
+                        <span class="cat">${category}</span>
+                    </div>
+                    <h3><a href="/detail/${p.product_id}">${p.product_name}</a></h3>
+                    <div class="price-row">
+                        <span class="price">${window.OG.api.formatRp ? window.OG.api.formatRp(price) : 'Rp ' + price}</span>
+                    </div>
+                    <span class="status ${ready ? 'ok' : 'no'}">${ready ? 'Tersedia' : 'Tidak tersedia'}</span>
+                </div>
+            `;
+
+            // Card links to product detail (/detail/{id}); cart lives on the detail page.
+
+            grid.appendChild(article);
+        });
+    } catch (e) {
+        console.error('Home products load error:', e);
+        const grid = document.getElementById('home-product-grid');
+        if (grid) grid.innerHTML = '<p>Gagal memuat produk. Coba lagi nanti.</p>';
+    }
+})();
+</script>
+@endpush
 
 @endsection
