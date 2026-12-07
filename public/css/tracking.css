@@ -1,0 +1,80 @@
+/* =====================================================
+   HALAMAN TRACKING
+   ===================================================== */
+.tr { max-width: 1120px; margin: 0 auto; padding: 56px var(--gutter) 100px; }
+
+/* Tombol kembali */
+.tr-back {
+    display: inline-flex; align-items: center; gap: 10px;
+    height: 44px; padding: 0 22px 0 16px; border-radius: 999px;
+    background: var(--blue-700); color: #fff;
+    font-size: 15px; font-weight: 700;
+    box-shadow: 0 8px 20px rgba(21, 89, 214, .28);
+}
+.tr-back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease; }
+.tr-back:hover { background: var(--blue-900); transform: translateY(-2px); box-shadow: 0 12px 26px rgba(12, 47, 107, .35); }
+.tr-back:hover svg { transform: translateX(-4px); }
+
+/* Judul */
+.tr-head { margin-top: 36px; }
+.tr-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--blue-600); }
+.tr-head h1 { margin-top: 10px; font-family: var(--font-head); font-weight: 800; font-size: clamp(44px, 6vw, 72px); line-height: 1; letter-spacing: -.045em; color: var(--ink); }
+.tr-head p { margin-top: 14px; max-width: 560px; font-size: 17px; line-height: 1.6; color: #5d6b84; }
+
+/* Kondisi kosong */
+.tr-empty {
+    margin-top: 40px; padding: 56px 24px 52px; text-align: center;
+    background: #fff; border-radius: 32px; box-shadow: 0 18px 40px rgba(32, 99, 219, .1);
+}
+.tr-empty-icon { width: 84px; height: 84px; margin: 0 auto; display: grid; place-items: center; border-radius: 50%; background: #e8f0ff; color: var(--blue-700); }
+.tr-empty-icon svg { width: 44px; height: 44px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.tr-empty h2 { margin-top: 24px; font-family: var(--font-head); font-size: 26px; font-weight: 700; color: var(--ink); }
+.tr-empty p { margin: 10px auto 0; max-width: 400px; font-size: 15px; line-height: 1.7; color: #5d6b84; }
+.tr-cta {
+    margin-top: 28px; display: inline-flex; align-items: center; gap: 10px;
+    height: 52px; padding: 0 28px; border-radius: 16px;
+    background: var(--blue-700); color: #fff; font-size: 15px; font-weight: 700;
+    box-shadow: 0 8px 20px rgba(21, 89, 214, .28);
+}
+.tr-cta svg, .tr-detail svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease; }
+.tr-cta:hover { background: var(--blue-900); transform: translateY(-2px); box-shadow: 0 12px 26px rgba(12, 47, 107, .35); }
+.tr-cta:hover svg, .tr-detail:hover svg { transform: translateX(4px); }
+
+/* Daftar pengiriman */
+.tr-list { margin-top: 40px; display: grid; gap: 20px; }
+.tr-order { padding: 26px 28px; background: #fff; border-radius: 28px; box-shadow: 0 18px 40px rgba(32, 99, 219, .1); transition: transform .2s ease, box-shadow .2s ease; }
+.tr-order:hover { transform: translateY(-3px); box-shadow: 0 24px 50px rgba(32, 99, 219, .16); }
+
+.tr-order-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.tr-no { display: block; font-family: var(--font-head); font-size: 18px; font-weight: 700; color: var(--ink); }
+.tr-date { display: block; margin-top: 4px; font-size: 13px; color: #6b7893; }
+
+.tr-status { padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.tr-status.is-ship { background: #e1edff; color: var(--blue-700); }
+.tr-status.is-pack { background: #eef1f6; color: #4a5875; }
+
+.tr-items { margin-top: 20px; padding-top: 6px; border-top: 1px solid #e4ecf8; list-style: none; }
+.tr-items li { display: flex; align-items: center; gap: 16px; padding: 16px 0; }
+.tr-items li + li { border-top: 1px dashed #e4ecf8; }
+.tr-thumb { flex: none; width: 64px; height: 64px; border-radius: 16px; background: #dce7f8; }
+.tr-item-info { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.tr-cat { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #6b7893; }
+.tr-item-info strong { font-size: 16px; color: var(--ink); }
+.tr-qty { font-size: 13px; color: #6b7893; }
+.tr-price { font-weight: 700; color: var(--ink); }
+
+.tr-order-foot { margin-top: 6px; padding: 18px 20px; display: flex; align-items: center; gap: 32px; flex-wrap: wrap; border-radius: 20px; background: #eef4ff; }
+.tr-ship { display: grid; gap: 2px; }
+.tr-ship span { font-size: 12px; color: #6b7893; }
+.tr-ship strong { font-size: 15px; color: var(--ink); }
+.tr-detail {
+    margin-left: auto; display: inline-flex; align-items: center; gap: 8px;
+    height: 44px; padding: 0 20px; border-radius: 14px;
+    background: var(--blue-700); color: #fff; font-size: 14px; font-weight: 700;
+}
+.tr-detail:hover { background: var(--blue-900); transform: translateY(-2px); }
+
+@media (max-width: 640px) {
+    .tr-order { padding: 20px; }
+    .tr-detail { margin-left: 0; width: 100%; justify-content: center; }
+}

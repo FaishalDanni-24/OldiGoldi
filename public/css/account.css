@@ -1,0 +1,110 @@
+/* AKUN: jendela melayang, menu profil di navbar, dan Profile settings */
+
+/* --- Jendela melayang --- */
+.auth-overlay {
+    position: fixed; inset: 0; z-index: 200;
+    display: grid; place-items: center; padding: 16px;
+    background: rgba(15, 31, 61, .35);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    opacity: 0; visibility: hidden;
+    transition: opacity .25s ease, visibility 0s linear .25s;
+}
+body.auth-open { overflow: hidden; }
+body.auth-open .auth-overlay { opacity: 1; visibility: visible; transition: opacity .25s ease; }
+
+.auth-card {
+    position: relative; width: min(414px, 100%); max-height: calc(100vh - 32px); overflow-y: auto;
+    padding: 26px; border-radius: 28px; background: #f9fcff;
+    box-shadow: 0 30px 80px rgba(8, 25, 70, .35);
+    transform: translateY(12px) scale(.98); transition: transform .25s ease;
+}
+body.auth-open .auth-card { transform: none; }
+.overlay-dismiss { position: absolute; inset: 0; cursor: default; }
+.auth-close {
+    position: absolute; top: 24px; right: 24px; width: 36px; height: 36px;
+    display: grid; place-items: center; border-radius: 50%;
+    border: 1px solid #dbe5f5; background: #fff; color: var(--ink); cursor: pointer;
+}
+.auth-close svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.auth-close:hover { background: var(--ink); color: #fff; transform: rotate(90deg); }
+
+.auth-eyebrow { padding-right: 48px; font-size: 14px; font-weight: 700; color: var(--blue-700); }
+.auth-card h2 { margin-top: 4px; padding-right: 48px; font-family: var(--font-head); font-size: 30px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
+
+.auth-field { margin-top: 16px; display: grid; gap: 8px; }
+.auth-field label { font-size: 12px; font-weight: 700; color: #44516b; }
+.auth-field input {
+    width: 100%; height: 46px; padding: 0 16px; border-radius: 12px;
+    border: 1px solid #dbe5f5; background: #fff; color: var(--ink);
+    font: 400 14px var(--font-body); outline: 0;
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+.auth-field input::placeholder { color: #9aa7bd; }
+.auth-field input:hover { border-color: var(--blue-300); }
+.auth-field input:focus { border-color: var(--blue-600); box-shadow: 0 0 0 3px rgba(32, 99, 219, .15); }
+
+.auth-submit {
+    width: 100%; height: 46px; margin-top: 20px; border: 0; border-radius: 12px;
+    background: var(--blue-700); color: #fff; font: 700 14px var(--font-body); cursor: pointer;
+}
+.auth-submit:hover { background: var(--blue-900); transform: translateY(-2px); box-shadow: 0 12px 24px rgba(21, 89, 214, .3); }
+.auth-submit:active { transform: translateY(0); box-shadow: none; }
+
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-overlay, .auth-card { transition: none; }
+}
+
+.user-menu { position: relative; }
+.nav-user {
+    display: flex; align-items: center; gap: 10px;
+    padding: 5px 16px 5px 5px; border: 0; border-radius: 999px;
+    background: rgba(255, 255, 255, .18); color: #fff;
+    font: 700 14px var(--font-body); cursor: pointer;
+}
+.nav-user:hover, .nav-user.is-open { background: rgba(255, 255, 255, .3); transform: translateY(-1px); }
+.nav-user .avatar { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--amber); color: var(--ink); font-size: 14px; font-weight: 800; }
+.user-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.user-dropdown {
+    position: absolute; top: calc(100% + 10px); right: 0; z-index: 60;
+    width: max-content; min-width: max(100%, 224px); border-radius: 20px; background: #fff;
+    box-shadow: 0 24px 50px rgba(8, 25, 70, .25);
+    transform-origin: top right; animation: menu-in .18s ease;
+}
+.user-dropdown[hidden] { display: none; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+.user-dropdown a, .user-dropdown button {
+    display: flex; align-items: center; gap: 14px; width: 100%;
+    padding: 12px 14px; border: 0; border-radius: 12px; background: none;
+    color: var(--ink); font: 700 15px var(--font-body); text-align: left; cursor: pointer;
+}
+.user-dropdown svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.user-dropdown a:hover, .user-dropdown button:hover { background: #eef4ff; color: var(--blue-700); transform: translateX(3px); }
+.user-dropdown .danger { color: #c2373f; }
+.user-dropdown .danger:hover { background: #fde9eb; color: #a82832; }
+
+/* Profile settings (memakai .auth-overlay / .auth-card di atas) */
+.auth-card.wide { width: min(544px, 100%); }
+.set-sub { margin-top: 8px; font-size: 14px; color: var(--muted); }
+.set-title {
+    margin-top: 24px; padding-bottom: 8px; border-bottom: 1px solid #dbe5f5;
+    font: 700 12px var(--font-body); letter-spacing: .16em; text-transform: uppercase; color: var(--blue-600);
+}
+.set-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.set-grid .full { grid-column: 1 / -1; }
+.set-hint { margin-top: 14px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+
+@media (max-width: 560px) {
+    .user-name { display: none; }
+    .nav-user { padding-right: 5px; }
+    .set-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .user-dropdown { animation: none; }
+}
+
+/* PERBAIKAN KARTU PRODUK (tombol "Lihat detail" berupa link) */
+.product-card .product-photo a.add-cart { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
+.product-card .product-photo a.add-cart[disabled], .product-card .product-photo a.add-cart[aria-disabled="true"] { background: #c9d3e4; color: #6b7690; cursor: not-allowed; pointer-events: none; }
+.product-card .product-body h3 a { color: inherit; text-decoration: none; }
