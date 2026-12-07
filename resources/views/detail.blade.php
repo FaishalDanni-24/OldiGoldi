@@ -14,7 +14,7 @@
         'price' => 11499000, 'old' => 13999000, 'ready' => true,
         'desc' => 'MacBook Pro M1 dengan performa cepat dan baterai tahan lama. Unit telah melalui pengecekan keyboard, layar, port, speaker, dan kesehatan baterai.',
     ];
-    $discount = round((1 - $product['price'] / $product['old']) * 100);
+    $discount = $product['old'] > $product['price'] ? round((1 - $product['price'] / $product['old']) * 100) : 0;
     $warranty = ['90 hari', '6 bulan', '12 bulan'];
     $waText = rawurlencode('Halo OLDI, saya tertarik dengan ' . $product['name']);
 @endphp
@@ -80,8 +80,10 @@
 
             <div class="detail-price">
                 <span class="price">Rp {{ number_format($product['price'], 0, ',', '.') }}</span>
-                <span class="price-old">Rp {{ number_format($product['old'], 0, ',', '.') }}</span>
-                <span class="discount">-{{ $discount }}%</span>
+                @if ($discount > 0)
+                    <span class="price-old">Rp {{ number_format($product['old'], 0, ',', '.') }}</span>
+                    <span class="discount">-{{ $discount }}%</span>
+                @endif
             </div>
             <span class="status {{ $product['ready'] ? 'ok' : 'no' }}">{{ $product['ready'] ? 'Tersedia' : 'Tidak tersedia' }}</span>
 
@@ -98,12 +100,12 @@
             </div>
 
             <div class="detail-actions">
-                <button type="button" class="detail-add" {{ $product['ready'] ? '' : 'disabled' }}>
+                <button type="button" class="detail-add js-add-cart"
+                    data-id="{{ $product['id'] }}" data-name="{{ $product['name'] }}"
+                    data-cat="{{ $product['cat'] }}" data-price="{{ $product['price'] }}"
+                    {{ $product['ready'] ? '' : 'disabled' }}>
                     Tambah ke keranjang
                     <svg viewBox="0 0 24 24"><path d="M6 8h12l1 13H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
-                </button>
-                <button type="button" class="fav-btn" aria-label="Simpan ke favorit">
-                    <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
                 </button>
             </div>
 

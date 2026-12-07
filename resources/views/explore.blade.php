@@ -11,6 +11,7 @@
     <a href="#" class="chip">Kamera</a>
     <a href="#" class="chip">Audio</a>
     <a href="#" class="chip">Komputer</a>
+    <a href="#" class="chip">Lainnya</a>
 </div>
 @endsection
 
@@ -21,11 +22,11 @@
         ['badge' => 'Grade A',        'cat' => 'Smartphone', 'name' => 'iPhone 12 128GB',        'price' => 6299000,  'old' => 7499000,  'ready' => true],
         ['badge' => 'Like new',       'cat' => 'Laptop',     'name' => 'MacBook Pro M1',         'price' => 11499000, 'old' => 13999000, 'ready' => true],
         ['badge' => 'Shutter rendah', 'cat' => 'Kamera',     'name' => 'Canon EOS 80D Body',     'price' => 7399000,  'old' => 8299000,  'ready' => true],
-        ['badge' => 'Bestseller',     'cat' => 'Audio',      'name' => 'Sony WH-1000XM4',        'price' => 2399000,  'old' => 2899000,  'ready' => false],
+        ['badge' => 'Bestseller',     'cat' => 'Audio',      'name' => 'Sony WH-1000XM4',        'price' => 2399000,  'old' => 2399000,  'ready' => false],
         ['badge' => 'Grade A',        'cat' => 'Smartphone', 'name' => 'Samsung Galaxy S21',     'price' => 5199000,  'old' => 6299000,  'ready' => true],
         ['badge' => null,             'cat' => 'Kamera',     'name' => 'Sony A7 III Kit',        'price' => 14990000, 'old' => 18000000, 'ready' => true],
-        ['badge' => 'Rare find',      'cat' => 'Komputer',   'name' => 'Oscilloscope Tektronix', 'price' => 3450000,  'old' => 3900000,  'ready' => true],
-        ['badge' => 'Refurbished',    'cat' => 'Komputer',   'name' => 'IBM PC Retro',           'price' => 4850000,  'old' => 5500000,  'ready' => true],
+        ['badge' => 'Rare find',      'cat' => 'Komputer',   'name' => 'Oscilloscope Tektronix', 'price' => 3450000,  'old' => 3450000,  'ready' => true],
+        ['badge' => 'Refurbished',    'cat' => 'Komputer',   'name' => 'IBM PC Retro',           'price' => 5500000,  'old' => 5500000,  'ready' => true],
     ];
 @endphp
 
@@ -33,7 +34,7 @@
     <div class="explore-hero-text">
         <span class="pill-outline">Pilihan terbaru</span>
         <h1>Upgrade teknologimu, bukan pengeluaranmu.</h1>
-        <p>Perangkat pilihan yang sudah diperiksa, dibersihkan, dan siap menemani aktivitasmu.</p>
+        <p>Perangkat pilihan yang sudah diperiksa.</p>
         <a href="#" class="btn btn-white">Lihat koleksi
             <svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </a>
