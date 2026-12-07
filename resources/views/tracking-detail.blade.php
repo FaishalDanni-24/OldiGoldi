@@ -13,7 +13,7 @@
 
     $steps = [
         ['title' => 'Pesanan dibuat',            'desc' => 'Pembayaran diterima dan pesananmu masuk antrean.',                  'time' => '6 Des 2026, 09:12'],
-        ['title' => 'Pemeriksaan OLDI',          'desc' => 'Unit lolos 30 titik pemeriksaan dan siap dikemas.',                  'time' => '6 Des 2026, 13:40'],
+        ['title' => 'Pemeriksaan OLDI',          'desc' => 'Pengecekan barang oleh kami.',                                      'time' => '6 Des 2026, 13:40'],
         ['title' => 'Pengemasan',                'desc' => 'Barang dibungkus aman dan diserahkan ke kurir.',                     'time' => '7 Des 2026, 08:05'],
         ['title' => 'Sedang dikirim',            'desc' => 'Paket dalam perjalanan menuju alamatmu.',                            'time' => '7 Des 2026, 15:30'],
         ['title' => 'Pesanan tiba',              'desc' => 'Paket sudah diterima. Cek barangmu dan nikmati garansinya.',         'time' => '9 Des 2026'],
