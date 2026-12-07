@@ -1,39 +1,84 @@
-* { box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+/* HALAMAN REGISTER (kartu di tengah, tema OLDI)
+   Hanya CSS. Isi form dan skripnya tidak diubah. */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+
+:root {
+    --blue-900: #0c2f6b;
+    --blue-700: #1559d6;
+    --blue-600: #2063db;
+    --blue-300: #9ccaff;
+    --ink: #0f1f3d;
+    --muted: #5b6b86;
+    --line: #dbe5f5;
+}
+
+* { box-sizing: border-box; }
 
 body {
-    margin: 0; min-height: 100vh; padding: 40px 16px;
-    background: linear-gradient(#d6d8dc, #c8e4ff 60%);
-    display: flex; justify-content: center; align-items: flex-start;
+    margin: 0; min-height: 100vh; padding: 48px 16px;
+    display: flex; justify-content: center; align-items: center;
+    font-family: 'DM Sans', 'Segoe UI', sans-serif; color: var(--ink);
+    background: linear-gradient(180deg, #f3f8ff 0%, #cfe3fd 40%, #bfdcff 100%);
+    -webkit-font-smoothing: antialiased;
 }
 
+/* Kartu luar */
 .card {
-    width: 100%; max-width: 440px; background: #fff;
-    border: 1px solid #333; border-radius: 10px; padding: 16px;
+    width: 100%; max-width: 480px; padding: 34px;
+    background: #fff; border-radius: 32px;
+    box-shadow: 0 30px 70px rgba(32, 99, 219, .18);
 }
-.card h1 { margin: 0; font-size: 22px; font-weight: 600; }
-.subtitle { font-size: 11px; font-weight: 300; color: #555; margin: 8px 0 18px; }
+.card h1 {
+    margin: 0; font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+    font-size: 40px; font-weight: 800; letter-spacing: -.04em; line-height: 1;
+}
+.subtitle { margin: 12px 0 26px; font-size: 15px; line-height: 1.6; color: var(--muted); }
 
-.box { border: 1px solid #e3e3e3; border-radius: 8px; padding: 18px; }
-.box h3 { margin: 0; font-size: 14px; font-weight: 600; }
-.box small { display: block; font-size: 8px; color: #666; margin-bottom: 14px; }
+/* Kotak isian */
+.box { padding: 22px 22px 8px; border: 1px solid var(--line); border-radius: 22px; background: #f9fcff; }
+.box h3 { margin: 0; font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif; font-size: 18px; font-weight: 700; }
+.box small { display: block; margin: 4px 0 10px; font-size: 13px; color: var(--muted); }
 
 .field {
-    display: flex; align-items: center; gap: 12px; flex: 1;
-    border-bottom: 1px solid #e3e3e3; padding: 10px 0; color: #aaa;
+    display: flex; align-items: center; gap: 14px;
+    padding: 6px 0; border-bottom: 1px solid var(--line); color: #9aa7bd;
+    transition: border-color .2s ease, color .2s ease;
 }
+.field:last-child { border-bottom: 0; }
+.field:hover { border-bottom-color: var(--blue-300); }
+.field:focus-within { border-bottom-color: var(--blue-600); color: var(--blue-600); }
+.field i { flex: none; width: 20px; text-align: center; font-size: 17px; }
 .field input, .field select {
-    border: none; outline: none; width: 100%; font-size: 13px;
-    background: transparent; color: #333;
+    width: 100%; height: 44px; border: 0; outline: 0; background: transparent;
+    font: 400 15px 'DM Sans', 'Segoe UI', sans-serif; color: var(--ink);
 }
-.row { display: flex; gap: 14px; }
+.field input::placeholder { color: #9aa7bd; }
 
-.add-more {
-    background: none; border: none; color: #1a85e6;
-    font-weight: 600; font-size: 12px; cursor: pointer; margin-top: 18px;
+/* Pesan galat (diisi oleh skrip) */
+.error {
+    margin-top: 16px; padding: 12px 16px; border-radius: 14px;
+    background: #fde9eb; color: #a82832; font-size: 14px; font-weight: 500;
 }
 
-.actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+/* Tombol */
+.actions { display: flex; justify-content: flex-end; margin-top: 22px; }
 .btn-next {
-    background: #1a85e6; color: #fff; border: 1px solid #333;
-    border-radius: 20px; padding: 9px 20px; font-size: 12px; cursor: pointer;
+    height: 48px; padding: 0 30px; border: 0; border-radius: 999px;
+    background: var(--blue-700); color: #fff;
+    font: 700 15px 'DM Sans', 'Segoe UI', sans-serif; cursor: pointer;
+    box-shadow: 0 8px 20px rgba(21, 89, 214, .28);
+    transition: background-color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+.btn-next:hover { background: var(--blue-900); transform: translateY(-2px); box-shadow: 0 12px 26px rgba(12, 47, 107, .35); }
+.btn-next:active { transform: translateY(0); box-shadow: none; }
+.btn-next:disabled { background: #c9d3e4; color: var(--muted); cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-next:focus-visible { outline: 3px solid var(--blue-300); outline-offset: 3px; }
+
+@media (max-width: 480px) {
+    .card { padding: 24px 20px; border-radius: 26px; }
+    .card h1 { font-size: 34px; }
+    .box { padding: 18px 16px 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .field, .btn-next { transition: none; }
 }
