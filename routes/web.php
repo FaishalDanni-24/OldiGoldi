@@ -30,6 +30,14 @@ Route::get('/checkout', function () {
     return view('checkout');
 });
 
+Route::get('/tracking', function () {
+    return view('tracking');
+});
+
+Route::get('/tracking/detail', function () {
+    return view('tracking-detail');
+});
+
 Route::prefix('admin')->name('admin.')->middleware(['web', 'admin'])->group(function () {
     Route::view('/', 'admin.dashboard')->name('dashboard');
     Route::view('/produk', 'admin.products.index')->name('products');
