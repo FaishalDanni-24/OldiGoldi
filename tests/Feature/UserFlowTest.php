@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Orders\Order;
 use App\Models\Products\Product;
+use App\Models\Products\ProductImage;
 use App\Models\Shipments\Shipment;
 use App\Models\Users\Address;
 use App\Models\Users\User;
@@ -47,6 +48,84 @@ class UserFlowTest extends TestCase
                     ['status' => 'delivered', 'note' => 'delivered', 'updated_at' => now()->toIso8601String()],
                 ]], 200),
         ]);
+    }
+
+    public function test_about_page_is_available_and_navbar_links_to_it(): void
+    {
+        $about = $this->get(route('about'));
+        $about->assertStatus(200);
+        $about->assertSee('class="about-page"', false);
+        $about->assertSee('Tentang Kami');
+
+        $this->get(route('home'))->assertSee('href="'.route('about').'"', false);
+    }
+
+    public function test_explore_keeps_search_bar_without_recommendation_dropdown(): void
+    {
+        $response = $this->get('/explore');
+        $response->assertStatus(200);
+        $response->assertSee('id="explore-search"', false);
+        $response->assertDontSee('Saran pencarian');
+        $response->assertDontSee('search-suggest');
+        $response->assertDontSee('macbook pro m1');
+    }
+
+    public function test_detail_renders_customer_note_textarea_instead_of_protection_options(): void
+    {
+        $product = Product::factory()->create();
+
+        $response = $this->get('/detail/'.$product->product_id);
+        $response->assertStatus(200);
+        $response->assertSee('Catatan pesanan');
+        $this->assertSame(1, substr_count(strtolower($response->getContent()), 'catatan pesanan'));
+        $response->assertSee('name="customer_note"', false);
+        $response->assertSee('<textarea', false);
+        $response->assertDontSee('Pilih perlindungan');
+    }
+
+    public function test_products_include_first_available_image_when_no_primary_image_exists(): void
+    {
+        $product = Product::factory()->create(['product_status' => 'active', 'stock' => 1]);
+        ProductImage::factory()->create([
+            'product_id' => $product->product_id,
+            'image_url' => 'https://example.test/fallback.jpg',
+            'is_primary' => false,
+        ]);
+
+        $response = $this->getJson('/api/v1/products?product_status=active&in_stock=true&search='.urlencode($product->product_name));
+        $response->assertStatus(200);
+        $products = $response->json('data.data') ?? $response->json('data');
+        $matching = collect($products)->firstWhere('product_id', $product->product_id);
+
+        $this->assertNotNull($matching);
+        $this->assertNull($matching['primary_image']);
+        $this->assertSame('https://example.test/fallback.jpg', $matching['images'][0]['image_url']);
+    }
+
+    public function test_products_can_filter_search_active_stock_and_include_primary_image(): void
+    {
+        $matching = Product::factory()->create([
+            'product_name' => 'Laptop Rakitan Kantor',
+            'product_status' => 'active',
+            'stock' => 2,
+        ]);
+        Product::factory()->create(['product_name' => 'Laptop Rakitan Rusak', 'product_status' => 'inactive', 'stock' => 2]);
+        Product::factory()->create(['product_name' => 'Laptop Rakitan Habis', 'product_status' => 'active', 'stock' => 0]);
+        Product::factory()->create(['product_name' => 'Kamera Dokumentasi', 'product_status' => 'active', 'stock' => 2]);
+
+        $image = ProductImage::factory()->create([
+            'product_id' => $matching->product_id,
+            'image_url' => 'https://example.test/laptop.jpg',
+            'is_primary' => true,
+        ]);
+
+        $response = $this->getJson('/api/v1/products?search=Rakitan&product_status=active&in_stock=true');
+        $response->assertStatus(200);
+        $products = $response->json('data.data') ?? $response->json('data');
+
+        $this->assertCount(1, $products);
+        $this->assertSame('Laptop Rakitan Kantor', $products[0]['product_name']);
+        $this->assertSame($image->image_url, $products[0]['primary_image']['image_url']);
     }
 
     public function test_full_user_flow_homepage_to_tracking(): void

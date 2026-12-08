@@ -48,6 +48,7 @@
     const sortSelect = document.getElementById('explore-sort');
 
     let currentCategoryId = null;
+    let currentSearch = '';
     let allCategories = [];
 
     // Render product card HTML (mirrors product-card.blade.php structure)
@@ -60,10 +61,15 @@
         const oldPrice = Number(p.old_price || 0);
         const discount = oldPrice > price ? Math.round((1 - price / oldPrice) * 100) : 0;
 
+        const images = Array.isArray(p.images) ? p.images : [];
+        const primary = images.find(img => img.is_primary) || images[0] || p.primary_image;
+        const imageUrl = primary ? primary.image_url : '';
+
         const article = document.createElement('article');
         article.className = 'product-card';
         article.innerHTML = `
             <div class="product-photo">
+                ${imageUrl ? `<img src="${imageUrl}" alt="${p.product_name}" style="width:100%;height:100%;object-fit:cover;">` : `<svg class="product-photo-placeholder" viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/><circle cx="8" cy="9" r="1.5"/><path d="m5 14 4-3 4 3 2-2 4 3"/></svg>`}
                 <a href="{{ url('/detail') }}/${p.product_id}" class="add-cart" ${ready ? '' : 'disabled'}>
                     ${ready ? 'Lihat detail' : 'Tidak tersedia'}
                 </a>
@@ -84,8 +90,9 @@
     }
 
     async function loadProducts() {
-        const params = { per_page: 24, in_stock: 'true' };
+        const params = { per_page: 24, in_stock: 'true', product_status: 'active' };
         if (currentCategoryId) params.category_id = currentCategoryId;
+        if (currentSearch) params.search = currentSearch;
         if (sortSelect) {
             const sortVal = sortSelect.value;
             if (sortVal === 'price asc') { params.sort = 'price'; params.dir = 'asc'; }
@@ -159,6 +166,17 @@
 
     if (sortSelect) {
         sortSelect.addEventListener('change', loadProducts);
+    }
+
+    const searchInput = document.getElementById('explore-search');
+    if (searchInput) {
+        const query = new URLSearchParams(window.location.search);
+        currentSearch = (query.get('search') || '').trim();
+        searchInput.value = currentSearch;
+        searchInput.addEventListener('input', function () {
+            currentSearch = this.value.trim();
+            loadProducts();
+        });
     }
 
     loadCategories();

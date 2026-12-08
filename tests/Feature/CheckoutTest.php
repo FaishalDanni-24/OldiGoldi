@@ -104,6 +104,29 @@ class CheckoutTest extends TestCase
         $this->assertSame(250000, (int) round((float) $response->json('data.total_amount')));
     }
 
+    public function test_checkout_accepts_customer_note(): void
+    {
+        $user = $this->customer();
+        $product = Product::factory()->create(['product_status' => 'active', 'stock' => 5, 'price' => 100000]);
+        $address = Address::factory()->create(['user_id' => $user->user_id]);
+
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/cart/items', [
+            'product_id' => $product->product_id,
+            'quantity' => 1,
+        ])->assertStatus(201);
+
+        $note = 'Tolong bungkus rapi dan kirim sore.';
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/checkout', [
+            'address_id' => $address->address_id,
+            'customer_note' => $note,
+        ])->assertStatus(201)->assertJsonPath('data.customer_note', $note);
+
+        $this->assertDatabaseHas('orders', [
+            'customer_id' => $user->user_id,
+            'customer_note' => $note,
+        ]);
+    }
+
     public function test_checkout_creates_order_and_payment(): void
     {
         $user = $this->customer();

@@ -31,13 +31,17 @@
         return localStorage.getItem('oldigoldi_token');
     }
 
+    function readCustomerNote() {
+        try { return sessionStorage.getItem('oldigoldi_customer_note') || ''; } catch (e) { return ''; }
+    }
+
     // Require authentication
     if (!getToken()) {
         container.innerHTML = `
             <div class="co-card">
                 <div class="co-card-head"><h2>Login diperlukan</h2></div>
                 <p>Anda harus login untuk melanjutkan checkout.</p>
-                <a href="/login" class="co-pay">Masuk</a>
+                <a href="/login?returnTo=/checkout" class="co-pay">Masuk</a>
             </div>
         `;
         return;
@@ -66,7 +70,7 @@
 
     function productImage(product) {
         const images = Array.isArray(product.images) ? product.images : [];
-        const primary = images.find(img => img.is_primary) || product.primary_image || images[0];
+        const primary = images.find(img => img.is_primary) || images[0] || product.primary_image;
         return primary ? primary.image_url : '';
     }
 
@@ -159,7 +163,9 @@
                             <button type="button" class="checkout-qty-minus" aria-label="Kurangi jumlah ${escapeHtml(p.product_name || '')}" ${quantity <= 1 ? 'disabled' : ''}>−</button>
                             <span class="checkout-quantity">${quantity}</span>
                             <button type="button" class="checkout-qty-plus" aria-label="Tambah jumlah ${escapeHtml(p.product_name || '')}" ${stock && quantity >= stock ? 'disabled' : ''}>+</button>
-                            <button type="button" class="checkout-remove" aria-label="Hapus ${escapeHtml(p.product_name || '')}">Hapus</button>
+                            <button type="button" class="checkout-remove" aria-label="Hapus ${escapeHtml(p.product_name || '')}">
+                                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
+                            </button>
                         </div>
                     </div>
                     <strong class="co-item-price">${formatRp(price * quantity)}</strong>
@@ -399,7 +405,7 @@
                     // 1. Checkout → create order
                     const checkoutRes = await window.OG.api.checkout({
                         address_id: selectedAddressId,
-                        customer_note: '',
+                        customer_note: readCustomerNote(),
                     });
 
                     if (!checkoutRes.ok) {
@@ -408,6 +414,7 @@
 
                     const order = checkoutRes.data.data;
                     const orderId = order.order_id;
+                    try { sessionStorage.removeItem('oldigoldi_customer_note'); } catch (e) { /* ignore */ }
 
                     // 2. Create payment (DOKU)
                     const payRes = await window.OG.api.createPayment(orderId, 'doku');

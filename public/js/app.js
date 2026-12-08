@@ -41,16 +41,51 @@
 
   window.OG = window.OG || {};
 
-  // Default: send unauthenticated users to login (do not loop on auth pages).
+  function currentDestination() {
+    var path = window.location.pathname || '/';
+    var search = window.location.search || '';
+    var hash = window.location.hash || '';
+    return path + search + hash;
+  }
+
+  function safeReturnTo(value, fallback) {
+    var fallbackDestination = fallback || '/';
+    if (typeof value !== 'string' || !value.trim()) return fallbackDestination;
+
+    var candidate = value.trim();
+    if (candidate.charAt(0) !== '/' || candidate.slice(0, 2) === '//' || candidate.indexOf('\\') !== -1) {
+      return fallbackDestination;
+    }
+
+    try {
+      var parsed = new URL(candidate, window.location.origin);
+      if (parsed.origin !== window.location.origin) return fallbackDestination;
+      if (parsed.pathname === '/login' || parsed.pathname === '/register' || parsed.pathname === '/akun/logout') {
+        return fallbackDestination;
+      }
+      return parsed.pathname + parsed.search + parsed.hash;
+    } catch (e) {
+      return fallbackDestination;
+    }
+  }
+
+  function loginUrl() {
+    return '/login?returnTo=' + encodeURIComponent(currentDestination());
+  }
+
+  // Default: send unauthenticated users to login with their current destination.
   if (typeof window.OG.onAuthExpired !== 'function') {
     window.OG.onAuthExpired = function () {
       try {
         var p = window.location.pathname || '';
-        if (p.indexOf('/login') === 0 || p.indexOf('/register') === 0) { return; }
+        if (p === '/login' || p === '/register') { return; }
       } catch (e) { /* ignore */ }
-      window.location.href = '/login';
+      window.location.href = loginUrl();
     };
   }
+
+  window.OG.safeReturnTo = safeReturnTo;
+  window.OG.loginUrl = loginUrl;
 
   window.OG.api = {
     formatRp: function (n) {
@@ -81,33 +116,45 @@
         config.body = JSON.stringify(body);
       }
 
-      try {
-        const res = await fetch(url, config);
+      const res = await fetch(url, config);
+      const contentType = res.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+      let data = null;
+      let text = '';
 
-        // If unauthorized, clear token and signal caller
-        if (res.status === 401) {
-          if (options.ignoreUnauthorized) {
-            return { ok: false, status: res.status, data: { message: 'Unauthorized' } };
-          }
-          removeToken();
-          if (window.OG.onAuthExpired) {
-            window.OG.onAuthExpired();
-          }
-          throw new Error('Unauthorized');
+      if (isJson) {
+        try {
+          data = await res.json();
+        } catch (err) {
+          data = null;
         }
-
-        const contentType = res.headers.get('content-type') || '';
-        if (!contentType.includes('application/json')) {
-          const text = await res.text();
-          return { ok: res.ok, status: res.status, text };
-        }
-
-        const data = await res.json();
-        return { ok: res.ok, status: res.status, data };
-      } catch (err) {
-        if (err.message === 'Unauthorized') throw err;
-        throw err;
+      } else {
+        text = await res.text();
       }
+
+      if (res.status === 401) {
+        // Failed login attempts return validation/auth feedback instead of redirecting.
+        if (endpoint === '/auth/login') {
+          return { ok: false, status: res.status, data: data || { message: 'Invalid email or password.' } };
+        }
+
+        // Some shared hydration checks intentionally handle unauthorized state locally.
+        if (options.ignoreUnauthorized) {
+          return { ok: false, status: res.status, data: data || { message: 'Unauthorized' } };
+        }
+
+        removeToken();
+        if (window.OG.onAuthExpired) {
+          window.OG.onAuthExpired();
+        }
+        throw new Error('Unauthorized');
+      }
+
+      if (!isJson) {
+        return { ok: res.ok, status: res.status, text };
+      }
+
+      return { ok: res.ok, status: res.status, data };
     },
 
     get: function (endpoint, options = {}) {
@@ -321,7 +368,7 @@
       <div class="cart-empty">
         <h3>Login untuk menggunakan keranjang</h3>
         <p>Kamu harus login untuk mendapatkan akses lebih</p>
-        <a href="/login" class="cart-checkout">LOGIN</a>
+        <a href="${escapeHtml(loginUrl())}" class="cart-checkout">LOGIN</a>
       </div>`;
   }
 
@@ -367,7 +414,7 @@
     var itemMarkup = items.map(function (item) {
       var product = item.product || {};
       var images = Array.isArray(product.images) ? product.images : [];
-      var primary = images.find(function (image) { return image.is_primary; }) || product.primary_image;
+      var primary = images.find(function (image) { return image.is_primary; }) || images[0] || product.primary_image;
       var imageUrl = primary ? primary.image_url : '';
       var quantity = Number(item.quantity || 1);
       var stock = Number(product.stock || 0);
@@ -389,7 +436,9 @@
               <button type="button" class="cart-qty-minus" aria-label="Kurangi jumlah" ${quantity <= 1 ? 'disabled' : ''}>−</button>
               <span>${quantity}</span>
               <button type="button" class="cart-qty-plus" aria-label="Tambah jumlah" ${stock && quantity >= stock ? 'disabled' : ''}>+</button>
-              <button type="button" class="cart-remove" aria-label="Hapus produk">Hapus</button>
+              <button type="button" class="cart-remove" aria-label="Hapus produk">
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
+              </button>
             </div>
             <strong class="cart-item-total">${formatRp(lineTotal)}</strong>
           </div>

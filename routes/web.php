@@ -41,6 +41,10 @@ Route::get('/explore', function () {
     return view('explore');
 })->name('explore');
 
+Route::get('/about', function () {
+    return view('about');
+})->name('about');
+
 // /detail tanpa id dialihkan ke daftar produk
 Route::get('/detail', function () {
     return redirect()->route('explore');

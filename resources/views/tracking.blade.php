@@ -76,7 +76,7 @@
             <section class="tr-empty">
                 <h2>Login diperlukan</h2>
                 <p>Masuk untuk melihat pesanan dan pengirimanmu.</p>
-                <a href="{{ route('login') }}" class="tr-cta">Masuk</a>
+                <a href="{{ route('login') }}?returnTo={{ urlencode(request()->getRequestUri()) }}" class="tr-cta">Masuk</a>
             </section>`;
         return;
     }

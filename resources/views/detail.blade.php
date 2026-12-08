@@ -40,8 +40,10 @@
         const price = Number(p.price || 0);
         const stock = Number(p.stock || 0);
         const ready = stock > 0 && p.product_status === 'active';
-        const discount = p.old_price ? Math.round((1 - price / p.old_price) * 100) : 0;
-        const primary = (p.images && p.images.find(img => img.is_primary)) || p.primary_image;
+        const oldPrice = Number(p.old_price || 0);
+        const discount = oldPrice > price && price >= 0 ? Math.round((1 - price / oldPrice) * 100) : 0;
+        const productImages = Array.isArray(p.images) ? p.images : [];
+        const primary = productImages.find(img => img.is_primary) || productImages[0] || p.primary_image;
         const mainImage = primary ? primary.image_url : '';
         const waText = encodeURIComponent('Halo OLDI, saya tertarik dengan ' + p.product_name);
 
@@ -78,22 +80,23 @@
 
                     <div class="detail-price">
                         <span class="price">${window.OG.api.formatRp ? window.OG.api.formatRp(price) : 'Rp ' + price}</span>
-                        ${discount > 0 ? '<span class="price-old">Rp ' + (price / (1 - discount / 100)).toLocaleString('id-ID') + '</span><span class="discount">- ' + discount + '%</span>' : ''}
+                        ${discount > 0 ? '<span class="price-old">' + (window.OG.api.formatRp ? window.OG.api.formatRp(oldPrice) : 'Rp ' + oldPrice.toLocaleString('id-ID')) + '</span><span class="discount">- ' + discount + '%</span>' : ''}
                     </div>
                     <span class="status ${ready ? 'ok' : 'no'}">${ready ? 'Tersedia' : 'Tidak tersedia'}</span>
 
                     <p class="detail-desc">${p.product_description || 'Tidak ada deskripsi tersedia.'}</p>
 
                     <div class="opt-head">
-                        <span>Pilih perlindungan</span>
-                        <a href="#">Detail garansi</a>
+                        <label for="customer_note">Catatan pesanan</label>
                     </div>
-                    <div class="opts">
-                        <span class="opt active">90 hari</span>
-                        <span class="opt">6 bulan</span>
-                        <span class="opt">12 bulan</span>
-                        <span class="opt">Tanpa garansi</span>
-                    </div>
+                    <form id="customer-note-form" class="customer-note-form">
+                        <textarea
+                            id="customer_note"
+                            name="customer_note"
+                            rows="4"
+                            placeholder="Tulis catatan untuk penjual (opsional)"
+                        ></textarea>
+                    </form>
 
                     <div class="detail-actions">
                         <button type="button" class="detail-add" id="detail-add-to-cart" ${ready ? '' : 'disabled'}>
@@ -137,13 +140,32 @@
             thumbs.innerHTML = '<div class="thumb active"><span class="ph"><svg viewBox="0 0 24 24" width="28" height="28"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg></span></div>';
         }
 
+        const customerNoteInput = document.getElementById('customer_note');
+        const customerNoteStorageKey = 'oldigoldi_customer_note_' + String(p.product_id || window.location.pathname);
+        if (customerNoteInput) {
+            try {
+                customerNoteInput.value = sessionStorage.getItem(customerNoteStorageKey) || '';
+                customerNoteInput.addEventListener('input', function () {
+                    try { sessionStorage.setItem(customerNoteStorageKey, customerNoteInput.value); } catch (e) { /* ignore */ }
+                });
+            } catch (e) { /* session storage unavailable */ }
+        }
+
         // Wire add-to-cart
         const addBtn = document.getElementById('detail-add-to-cart');
         if (addBtn && ready) {
             addBtn.addEventListener('click', async function () {
+                if (customerNoteInput) {
+                    try {
+                        sessionStorage.setItem(customerNoteStorageKey, customerNoteInput.value);
+                        sessionStorage.setItem('oldigoldi_customer_note', customerNoteInput.value);
+                    } catch (e) { /* ignore */ }
+                }
                 const token = localStorage.getItem('oldigoldi_token');
                 if (!token) {
-                    window.location.href = '/login';
+                    window.location.href = window.OG.loginUrl
+                        ? window.OG.loginUrl()
+                        : '/login?returnTo=' + encodeURIComponent(window.location.pathname + window.location.search);
                     return;
                 }
                 try {

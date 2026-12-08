@@ -70,7 +70,7 @@
 // Fetch featured products from the API and render the home product grid
 (async function () {
     try {
-        const res = await window.OG.api.products({ per_page: 8, in_stock: 'true' });
+        const res = await window.OG.api.products({ per_page: 8, in_stock: 'true', product_status: 'active' });
         if (!res.ok || !res.data) throw new Error('Failed to load products');
 
         // Laravel paginated response wraps items in res.data.data
@@ -89,13 +89,15 @@
             const badge = p.condition_grade ? p.condition_grade.replace(/_/g, ' ') : '';
             const oldPrice = Number(p.old_price || 0);
             const discount = oldPrice > price ? Math.round((1 - price / oldPrice) * 100) : 0;
-            const primary = (p.images && p.images.find(img => img.is_primary)) || p.primary_image;
+            const images = Array.isArray(p.images) ? p.images : [];
+            const primary = images.find(img => img.is_primary) || images[0] || p.primary_image;
             const imageUrl = primary ? primary.image_url : '';
 
             const article = document.createElement('article');
             article.className = 'product-card';
             article.innerHTML = `
                 <div class="product-photo">
+                    ${imageUrl ? `<img src="${imageUrl}" alt="${p.product_name}" style="width:100%;height:100%;object-fit:cover;">` : `<svg class="product-photo-placeholder" viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/><circle cx="8" cy="9" r="1.5"/><path d="m5 14 4-3 4 3 2-2 4 3"/></svg>`}
                     <a href="/detail/${p.product_id}" class="add-cart" ${ready ? '' : 'aria-disabled="true"'}>
                         ${ready ? 'Lihat detail' : 'Tidak tersedia'}
                     </a>

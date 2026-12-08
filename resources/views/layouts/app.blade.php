@@ -25,33 +25,15 @@
             <a href="{{ route('home') }}" class="logo">OLDI<span>.</span></a>
             <a href="{{ route('home') }}" class="nav-link {{ request()->is('/') ? 'active' : '' }}">Home</a>
             <a href="{{ route('explore') }}" class="nav-link {{ request()->is('explore') ? 'active' : '' }}">Explore</a>
-            <a href="#" class="nav-link">About</a>
+            <a href="{{ route('about') }}" class="nav-link">About</a>
         </nav>
 
         @hasSection('search')
         <div class="nav-search-wrap">
             <label class="nav-search">
                 <svg viewBox="0 0 24 24" width="17" height="17"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-                <input type="search" placeholder="Cari smartphone, laptop, kamera..." aria-label="Cari produk" autocomplete="off">
+                <input type="search" id="explore-search" placeholder="Cari smartphone, laptop, kamera..." aria-label="Cari produk" autocomplete="off">
             </label>
-
-            {{-- Saran pencarian (contoh tampilan). Muncul saat kotak pencarian diklik atau diketik.
-                 Nanti isi daftarnya diganti hasil dari database. --}}
-            <div class="search-suggest" id="search-suggest">
-                <p class="suggest-label">Saran pencarian</p>
-                <a href="{{ route('explore') }}" class="suggest-item">
-                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-                    <span>ma<b>cbook pro m1</b></span><small>Laptop</small>
-                </a>
-                <a href="{{ route('explore') }}" class="suggest-item">
-                    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-                    <span>ma<b>cbook air m2</b></span><small>Laptop</small>
-                </a>
-                <a href="{{ route('explore') }}" class="suggest-item">
-                    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-                    <span>ma<b>c mini</b></span><small>Komputer</small>
-                </a>
-            </div>
         </div>
         @endif
 
@@ -76,7 +58,7 @@
                     </a>
                 </div>
             </div>
-            <a href="{{ route('login') }}" class="nav-login" id="nav-login">
+            <a href="{{ route('login') }}?returnTo={{ urlencode(request()->getRequestUri()) }}" class="nav-login" id="nav-login">
                 <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
                 Login
             </a>

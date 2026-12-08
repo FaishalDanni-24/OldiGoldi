@@ -2,10 +2,10 @@
 
 > **Purpose:** Single reference document for future development sessions. Summarizes project state, all changes made, open tasks, and relevant documentation.
 >
-> **Last updated:** 2026-12-05
+> **Last updated:** 2026-12-08
 > **Stack:** Laravel 13 / PHP 8.3 / MySQL (dev) / SQLite (tests) + Blade + Tailwind CSS v4 + Vite
 > **Domain:** E-commerce for used electronics (Final Semester E-Commerce assignment)
-> **Branch:** `Integration` (current); previously on `logika` (backend-only branch). All changes are uncommitted on `Integration`.
+> **Branch:** `Integration` (current); previously on `logika` (backend-only branch). Current session changes are uncommitted on `Integration`.
 
 ---
 
@@ -48,20 +48,25 @@ database/
   seeders/                   # 19 seeders
 routes/
   api.php                    # 76 API routes (/api/v1) incl. 4 auth routes (register/login/me/logout)
-  web.php                    # welcome + payment return/finish/cancel + frontend pages + admin pages
+  web.php                    # welcome + payment return/finish/cancel + frontend pages (/, /about, /explore, ...) + admin pages
   console.php                # inspire + scheduled tasks
 resources/
   views/                     # Blade layouts + frontend + admin views (connected to /api/v1 via window.OG.api)
     layouts/app.blade.php    # main frontend layout (navbar: Home, Explore, About, Login, Bag) + loads js/app.js
     layouts/admin.blade.php  # admin layout (sidebar: Dashboard, Produk, Cek & Tes, Pesanan, Pengaturan) + loads js/app.js
     components/product-card.blade.php
-    home.blade.php           # homepage — fetches featured products from /api/v1/products
-    explore.blade.php        # product listing — fetches categories + products from /api/v1 with filter/sort
-    detail.blade.php         # product detail — fetches single product from /api/v1/products/{id}
-    checkout.blade.php       # checkout — fetches cart + addresses from API, submits checkout + payment
-    login.blade.php          # login form — posts to /api/v1/auth/login, stores token
-    register.blade.php       # register form — posts to /api/v1/auth/register, stores token
+    about.blade.php          # About page; user-supplied content centered; scoped responsive styles
+    home.blade.php           # homepage — fetches featured products + images from /api/v1/products
+    explore.blade.php        # product listing — categories + products + images; category/sort/search; active + in-stock
+    detail.blade.php         # product detail + images; add-to-cart; optional per-product customer_note draft
+    checkout.blade.php       # real cart + quantity/remove + reusable address + checkout + payment; accurate totals
+    login.blade.php          # login form — posts to /api/v1/auth/login, stores token; safe returnTo
+    register.blade.php       # register form — posts to /api/v1/auth/register, stores token; safe returnTo
+    tracking.blade.php       # real order list + shipments
+    tracking-detail.blade.php # real order + shipment + tracking-event detail
     welcome.blade.php        # default Laravel welcome page
+    partials/cart.blade.php  # real logged-in cart drawer; counts, images, quantity, remove, totals
+    partials/settings.blade.php # real profile settings + account fields
     admin/
       dashboard.blade.php    # admin dashboard — fetches profile + orders from API
       products/index.blade.php   # admin product list — fetches products from /api/v1/products
@@ -108,12 +113,12 @@ npm run dev     # Vite dev server (hot reload)
 npm run build   # Vite production build
 ```
 
-### Test user (seeded/created manually)
-- Customer: `customer@test.com` / password (role: customer)
-- Admin: `admin@test.com` / password (role: admin)
-- Test token (customer): stored in DB (Sanctum)
-- Test product: id=3, sku=TEST-PROD-001, price=100000, stock=10
-- Test address: id=4 (customer's)
+### Test user (local development)
+- **Base URL:** `https://oldigoldi.test/`
+- **Admin:** `role_id === 1` — `admin1@example.com` / `password`
+- **Customer:** `role_id === 2` — `user1@example.com` / `password`
+
+These are local seeded test accounts; do not use them in production.
 
 ---
 
@@ -181,28 +186,45 @@ npm run build   # Vite production build
 - **AuthController** created (`app/Http/Controllers/Users/AuthController.php`) with register/login/logout/me endpoints
 
 ### Section J — Frontend (Blade + Tailwind + Vite) — Connected to API
-- **API client:** `resources/js/app.js` (deployed to `public/js/app.js`) provides `window.OG.api` — a fetch-based client for all `/api/v1` endpoints. Handles Sanctum Bearer token storage (localStorage `oldigoldi_token`), XSRF-TOKEN cookie attachment for mutations, and auto-redirect on 401.
-- **Layouts:** `layouts/app.blade.php` (public), `layouts/admin.blade.php` (admin) — both load `js/app.js`
+- **API client:** `resources/js/app.js`, deployed to `public/js/app.js`, provides `window.OG.api`, `window.OG.responseMessage`, `window.OG.safeReturnTo`, `window.OG.loginUrl`, `window.OG.refreshCart`, `window.OG.renderCartDrawer`, `window.OG.updateCartQuantity`, `window.OG.removeCartItem`, `window.OG.loadCurrentUser`, and `OG.dom.toast`.
+  - Fetch-based `/api/v1`; Sanctum **Bearer `localStorage.oldigoldi_token`**; `Accept` + `Content-Type`; XSRF-TOKEN → `X-XSRF-TOKEN` for mutations.
+  - `POST` / `PATCH` JSON; `DELETE`; `ok`, `status`, `data`, `text`; server `message` + field `errors`; `formatRp` IDR.
+  - **401:** clears token + `onAuthExpired` → `/login?returnTo=<current-page>`, except `POST /api/v1/auth/login`, which returns server `message`; intentional `ignoreUnauthorized` checks; login-state/cart hydration clears stale `401` token.
+  - `renderCartDrawer` renders real items, `cart_item_id`, `product`, image (`primary_image` / `images`, first available + placeholder), `quantity`, `product.price`, `category`, counts + subtotal; `renderCartLogin`; refresh `cart:updated`.
+  - Cart mutations: `addToCart`, `updateCartItem`, `removeCartItem`, `clearCart`, `checkout`, `orders`, `addresses`, `createAddress`, `me`, `updateProfile`, `login`, `register`, `logout`, `createPayment`, `adminOrders`.
+- **Layouts:** `layouts/app.blade.php` + `layouts/admin.blade.php`; both load `js/app.js`.
+- **Shared real user + `akun.*`** (demo `[DEMO]`, `$loggedIn`, `$user`, `$cartItems`, `$cartCount`, `$cartTotal`, `session('demo.profil')` removed):
+  - Real `me`, name/avatar, dropdown, `isAdmin`, settings profile (`name`, `email`, `phone_number`, `PATCH /me`); real logout revokes token + session.
+  - `/akun`, `/akun/menu`, `/akun/settings`, `/akun/keranjang`, `/akun/tracking`, `/akun/tracking/detail`, `/akun/logout`, `/akun/checkout` (actual checkout path **`/checkout`**; name `akun.checkout`).
+  - **Cart drawer** `akun.keranjang` opens `?keranjang=1`; `akun.checkout` `/checkout`; checkout button links `/checkout`; `renderCartDrawer` checkout link.
+  - Real tracking list/detail uses `GET /orders`, `GET /orders/{id}` + `shipment_tracking_events`, not sample orders.
+  - No `[DEMO]`, hardcoded `Budi`, `Canon EOS`, static protection, sample orders/address/products in shared flow.
 - **Public views (API-connected):**
-  - `home`: fetches featured products (`/api/v1/products?in_stock=true&per_page=8`), renders product cards with add-to-cart
-  - `explore`: fetches categories (`/api/v1/categories?active_only=true`) for filter chips + products (`/api/v1/products`) with category filter + sort
-  - `detail`: fetches single product (`/api/v1/products/{id}`) with image gallery, WhatsApp contact, add-to-cart
-  - `checkout`: requires auth; fetches cart (`/api/v1/cart`) + addresses (`/api/v1/addresses`), submits checkout (`/api/v1/checkout`) + creates payment (`/api/v1/orders/{id}/payments`)
-  - `login`: posts to `/api/v1/auth/login`, stores token, redirects admin to `/admin`, normal users to `/`
-  - `register`: posts to `/api/v1/auth/register`, stores token, redirects to `/`
+  - `home` `/`: `GET /products?per_page=8&in_stock=true&product_status=active`; cards + real `primary_image` / `images` + placeholder; `/detail/{product_id}`; active + stock readiness; no homepage add-to-cart.
+  - `explore` `/explore`: `GET /categories?active_only=true`; `GET /products?per_page=24&in_stock=true&product_status=active`; `category_id`, `search`, `sort`, `dir`, `in_stock`; real `primary_image` / `images` + placeholder; `/detail/{id}`; `@section('search')`; recommendation dropdown removed; search bar retained.
+  - `detail` `/detail/{product}`: `GET /products/{id}`; `category`, `images`, `primaryImage`, description, stock, active; main + thumbnail gallery; first available image + placeholder; ready `stock>0 && product_status==='active'`; WhatsApp; add-to-cart `POST /cart/items` `{product_id,quantity:1}`; error no navigation; failed `res.ok=false` message; refresh cart on success; **no accidental navigation on error**; login returnTo.
+  - **`customer_note`**: protection/warranty choices replaced with optional `<form id="customer-note-form"><textarea id="customer_note" name="customer_note" rows="4">`; one **“Catatan pesanan”** label. `sessionStorage.oldigoldi_customer_note_<product_id>` per-product draft; pending `sessionStorage.oldigoldi_customer_note`; checkout sends `customer_note` → `CheckoutRequest` → `OrderController` → `CheckoutService` → **`orders.customer_note`**; pending clears after order; per-product drafts aren't order data.
+  - **Conditional discount rendering** uses `old_price > price`, actual `old_price`, not reconstruction; **no `old_price` database/API field currently**, so real discounted prices can't render until backend exposes it. Home + explore discount checks require `old_price`.
+  - `checkout` `/checkout`: public page + JS `oldigoldi_token`→`/login?returnTo=/checkout`; real `cart`, `addresses`, `cart_items`, `order_items`; `renderCheckout`.
+    - **Real cart + images** `product`, `category`, `primary_image`, `images`, `is_primary`; placeholder; `product.price`, `quantity`, `stock`, `product_status`; `cart_item_id`. `CartController@show` eager-loads `items.product.category`, `items.product.images`, `items.product.primaryImage`.
+    - **Quantity + remove:** `PATCH /cart/items/{id}` `{quantity}`; `DELETE /cart/items/{id}`; drawer `PATCH`/`DELETE`; checkout + drawer `+` / `−`; **“Hapus” replaced by trash SVG + `aria-label`**; `.qty` overflow. Quantity **`+` / `−`** + removal in both checkout + drawer; clear API; server revalidation.
+    - **Cart totals:** `subtotal`; `shippingCost=0`; `discountAmount=0`; `grandTotal=subtotal + shipping - discount = subtotal`. Server `CheckoutService`: `subtotal + shipping_cost(0) - discount_amount(0) = total_amount=subtotal`. **No invented inspection / repair / packaging-protection / warranty / shipping / discount fees**; payment-method selector removed; provider **DOKU**; no client pricing; no tax.
+    - **Reusable address:** required `recipient_name`, `recipient_phone`, `address_line`, `city`; optional `address_label`, `district`, `province`, `postal_code`, `is_default`; `POST /addresses`; `address_id`; reload + select; `is_default`; checkout uses owned `address_id`; empty-address prompt points to checkout address form, not `/login`.
+    - `CheckoutRequest` `address_id`, nullable `recipient_*`, `shipping_*`, `customer_note`; checkout sends `address_id`, `customer_note`. `ConvertEmptyStringsToNull`; **`shipping_cost` / `discount_amount` ignored server-side**; shipping snapshot overrides aren't sent by checkout.
+    - `POST /checkout` `{address_id,customer_note}` → `POST /orders/{id}/payments` `{order_id,provider:'doku'}` → `payment.payment_url` `window.location.href`; existing pending payment reused; no payment URL fallback home + toast; **checkout `checkout-pay-btn`**; checkout errors `responseMessage` + inline + toast; pay button restore `innerHTML` + disabled; processing state; `formatRp`.
+  - `about` `/about` named `about`; `@extends('layouts.app')`; `@section('title','About | OLDI.')`; user content in `@section('content')`; `.about-page` scoped centering + responsive width + `margin:auto` + `text-align:center` + spacing/line-height; shared layout still renders; **About** `<a href="{{ route('about') }}" class="nav-link">`; real-browser click verified.
   - `welcome`: default Laravel welcome (unchanged)
-- **Admin views (API-connected, require admin role `role_id===1`):**
-  - `dashboard`: fetches profile (`/api/v1/auth/me`) + orders, shows stats + recent orders table
-  - `products/index`: fetches products (`/api/v1/products`), displays in admin table
-  - `orders`: fetches **all users' orders** via `GET /api/v1/admin/orders`, supports status update via `PATCH /api/v1/orders/{id}/status` (`admin`); `OG.api.adminOrders`
+- **Admin views (API-connected, require admin role `role_id===1`):** unchanged in scope:
+  - `dashboard`: `me` + orders; stats + recent.
+  - `products/index`: `GET /products`; admin table.
+  - `orders`: `GET /admin/orders`; `PATCH /orders/{id}/status`; `OG.api.adminOrders`.
 - **Static views (not yet API-connected):** `admin/products/form`, `admin/settings`, `admin/inspections`
-- **Data connection:** All views previously used hardcoded mock data (`@php` blocks). These have been replaced with JS-driven API fetching. The `product-card` HTML structure is replicated in JS for rendering.
-- **Build tooling:** Vite (`vite.config.js`) with `laravel-vite-plugin`; `package.json` scripts: `build` (`vite build`), `dev` (`vite`); `composer.json` `dev` script runs `php artisan serve` + `queue:listen` + `npm run dev` concurrently
+- **Build tooling:** Vite + Laravel plugin + Tailwind v4 + Bunny Fonts; `npm run build`; `npm run dev`; `composer.json dev`; **`public/js/app.js` copy**; `view:cache`; `optimize:clear`. Only `@vite` in `welcome`; shared pages use compiled `public/css`.
 
 ### Section L — Frontend routing, `@push`, auth hardening, checkout inputs (recent)
 
 **`routes/web.php`:**
-- **`GET /detail`** (no id) → `redirect('/explore')`; **`GET /detail/{product}`** → `detail.blade`. **`GET /checkout`** public page + JS token→`/login`. **No server auth on `GET /checkout`.**
+- **`GET /detail`** (no id) → `redirect('/explore')`; **`GET /detail/{product}`** → `detail.blade`. **`GET /about`** → empty `about`, named `about`. **`GET /checkout`** public page + JS `oldigoldi_token`→`/login?returnTo=/checkout`. **No server auth on `GET /checkout`.**
 - **`/admin` group `middleware(['web','admin'])`** (+`web`). **`admin` = `EnsureAdmin` `role_id===1`.** **Guest `/admin`→403**, `role_id=2`→403, `role_name==='admin'` w/o `role_id=1`→403, `role_id=1`→200. **`/admin` no longer public** (no sensitive data was server-rendered, but page itself is gated).
 - **`POST /api/v1/auth/login`** `middleware('web')` + `withoutMiddleware(ValidateCsrfToken)`. Returns Sanctum token **and** `Auth::guard('web')->login` + session `regenerate`. **`POST /api/v1/auth/logout`** `web`-logout + `invalidate` + `regenerateToken`. **`SANCTUM_STATEFUL_DOMAINS`.**
 - `routes/api.php` `PATCH /orders/{order}/status` `admin`; `POST /orders/{order}/payments` + `POST /orders/{order}/shipment` route-model `Order`.
@@ -211,13 +233,13 @@ npm run build   # Vite production build
 - **`@push('scripts')` must be `@endpush`’d and `@stack('scripts')` rendered after `@endsection`; pages keep `@push` correctly ordered.** `app.js` loaded **without `defer`, before `@stack('scripts')`.** `public` `app.js` + `resources`.
 - **JS template literal + Blade collision:** `href="{{ url('/x') }}/" + ${id}` is invalid; use **`href="{{ url('/x') }}/${id}"`** inside `container.innerHTML`. **No `${{ ... }}`** (Blade `{{ }}` inside JS `${}`). 
 - **No `<a href="URL" + pid>`** (stray `+=""`/`pid` attrs; empty `/detail/`→`/explore`).
-- **`layouts/app.blade.php`:** **Login `<a href="{{ url('/login') }}">`.** **`nav-bag` `<a href="{{ url('/checkout') }}">`.** `@hasSection('search')`. `@stack`.
-- **`home` card:** no `.add-cart`; **`/detail/{product_id}` + “Lihar detail” + name link.** add-to-cart on `detail`. `@push('scripts')`.
-- **`explore` card:** `<a href="{{ url('/detail') }}/${p.product_id}" class="add-cart">Lihar detail</a>` + name; **not** `+` outside `href`. 
-- **`detail.blade`:** **one** `.back-link` (`href="{{ url('/explore') }}"`); no JS duplicate; `#detail-container` **no `detail-grid`**; inner `<div class="detail-grid">`. `@push('scripts')`. 
-- **`checkout.blade` `@push`** + `checkout-pay-btn`; sends `address_id`,`shipping_cost:0`,`discount_amount:0`,`recipient_name:''`,`recipient_phone:''`,`shipping_address_line:''`,`shipping_city:''`,`shipping_province:''`,`customer_note:''`. **`shipping_cost`/`discount_amount` ignored server-side.** `POST /checkout`→`POST /orders/{id}/payments`→`payment_url`. 
+- **`layouts/app.blade.php`:** **Login `<a href="{{ route('login') }}?returnTo={{ urlencode(request()->getRequestUri()) }}">`.** **About `route('about')`.** **`nav-bag` `route('akun.keranjang')` opens real cart drawer.** Checkout `route('akun.checkout')` `/checkout`. `@hasSection('search')`. `@stack`. `@include('partials.cart')`. `@include('partials.settings')`.
+- **`home` card:** no `.add-cart`; **`/detail/{product_id}` + “Lihat detail” + name link.** Real `primary_image` / `images` + placeholder. Add-to-cart on `detail`. `@push('scripts')`.
+- **`explore` card:** `<a href="{{ url('/detail') }}/${p.product_id}" class="add-cart">Lihat detail</a>` + name; **not** `+` outside `href`. Real `primary_image` / `images` + placeholder.
+- **`detail.blade`:** **one** `.back-link` (`href="{{ url('/explore') }}"`); no JS duplicate; `#detail-container` contains inner `<div class="detail-grid">`. `@push('scripts')`. `customer_note`, `customer-note-form`.
+- **`checkout.blade` `@push`** + `checkout-pay-btn`; sends **`address_id`, `customer_note`.** Real `customer_note`; no invented fees; total `subtotal + shipping(0) - discount(0)`. `POST /checkout`→`POST /orders/{id}/payments`→`payment_url`. Quantity +/- + remove + reusable address.
 - **Laravel `ConvertEmptyStringsToNull`:** `''`→`null`; `CheckoutRequest` fields **`nullable`**. 
-- **`OG.onAuthExpired`** default `/login`. `addToCart`→`/login`. `formatRp` IDR. 
+- **`OG.onAuthExpired`** default `/login?returnTo=<current-page>`. `addToCart` logged-out→`loginUrl`. `safeReturnTo` same-origin/relative only; excludes external, `//`, backslash, login/register loops; **no auto retry**. `formatRp` IDR.
 - **`SANCTUM_STATEFUL_DOMAINS`** host list. `APP_URL`. `URL::forceScheme`. `npm run build`. 
 
 ### Section K — Tests
@@ -225,7 +247,10 @@ npm run build   # Vite production build
 - Feature + unit tests; project uses **Pest** runner (PHPUnit-style classes + `test_*`, `artisan make:test`)
 - `notifications` table migration (for notification layer)
 - phpunit.xml: emptied credential env vars for deterministic tests
-- **86 tests, 258 assertions, all passing.** New phase tests use `Http::fake()` + `Http::preventStrayRequests` + `Notification::fake` (no real APIs): AuthTest, AdminOrdersTest, OrderStatusAuthorizationTest, OrderPolicyTest, CheckoutSecurityTest, PaymentControllerTest, ShipmentControllerTest, UserFlowTest, AdminRouteTest
+- **95 tests, 307 assertions, all passing.** Phase tests use `Http::fake()` + `Http::preventStrayRequests` + `Notification::fake` (no real APIs): AuthTest, AdminOrdersTest, OrderStatusAuthorizationTest, OrderPolicyTest, CheckoutSecurityTest, PaymentControllerTest, ShipmentControllerTest, UserFlowTest, AdminRouteTest, CartTest, CheckoutTest.
+- Added regression tests: real cart image/category; reusable checkout address + reuse; checkout `customer_note`; subtotal + zero shipping/discount; search + active/in-stock + `primary_image`; first available image when `primary_image` empty; `customer_note` single label; search recommendations removed; About + navbar link + centered content; `customer_note` etc.
+- Browser checks (in-app, real seeded customer/admin + logged-out): shared real user; all `akun.*`; checkout; cart; homepage; explore; detail; product image; per-product `customer_note`; search; remove icon; **About**; no console errors. **No live DOKU/Biteship webhook testing.**
+- `php artisan test`, `vendor/bin/pint --dirty --format agent`, `npm run build`, rendered-Blade + inline JS syntax checks, `php artisan view:cache`, `php artisan optimize:clear`, `git diff --check`; `resources/js/app.js` synced to `public/js/app.js`. Build passes with optional `fontaine` notice.
 
 ### Integration Plan — Phases 0–8
 - **Phase 0:** Config & env alignment (DOKU + Biteship keys in .env.example + config/services.php)
@@ -235,7 +260,7 @@ npm run build   # Vite production build
 - **Phase 4:** Biteship sync + webhook (syncTracking rewritten, VerifyTrackingSignature for Biteship, handleWebhook, commands)
 - **Phase 5:** Webhook registration & IP allowlist (verified public routes, 200 probes, index migration)
 - **Phase 6:** Data model migrations (provider_tracking_id, product dimensions, provider_order_id index)
-- **Phase 7:** Tests & sandbox validation (mocked HTTP unit tests, DOKU/Biteship-shaped payloads, `Http::fake()`, 86 tests / 258 assertions passing)
+- **Phase 7:** Tests & sandbox validation (mocked HTTP unit tests, DOKU/Biteship-shaped payloads, `Http::fake()`, **95 tests / 307 assertions passing**; **live webhook tests postponed**)
 - **Phase 8:** Hardening (ExternalServiceException, 502 handling, timestamp freshness, replay protection, rate limiting)
 
 ### End-to-End Verification (real sandbox APIs)
@@ -460,7 +485,7 @@ SANCTUM_STATEFUL_DOMAINS=localhost,oldigoldi.test
 - **`OrderStatusService::transition` no transition matrix:** any status from any status.
 - **Cancellation does not restore stock:** `OrderController::cancel`→`cancelled`; `OrderStatusService` doesn't restore `products.stock` though checkout decremented (also admin `PATCH .../status`→`cancelled`).
 - **Payment cancel/refund local-only:** `PaymentController::cancel`/`refund` + `PaymentGatewayService::cancel`/`refund` set status; **no real DOKU cancel/refund API**; `refund(?float $amount)`; `Payment::amount` `decimal:2`; `PAYMENT_CURRENCY=IDR` (integer IDR sent to DOKU but order/payment stored `decimal:2`/`.00`).
-- **Checkout sandbox totals:** `shipping_cost=0`, `discount_amount=0`; `shipping_address_*`/`recipient_*` snapshot overrides accepted; address must be owned; no tax.
+- **Checkout totals:** `shipping_cost=0`, `discount_amount=0`, `total_amount=subtotal`; **no invented fees**; address must be owned; no tax. Checkout web UI sends `address_id` + `customer_note`. Backend `CheckoutRequest`/`CheckoutService` can accept optional `recipient_*`, `shipping_*`, `shipping_cost`, `discount_amount`, but checkout-page extras aren't sent; **`shipping_cost` / `discount_amount` are not trusted / not used server-side**; optional snapshot fields fall back to owned address.
 - **Shipment cancel local-only:** `ShipmentController::cancel` sets `cancelled`; **no Biteship cancel API call**; no order revert; no tracking event. `order.price` webhook skipped. **No `ShipmentPolicy`.** `Shipment` no SoftDeletes.
 - **`TrackingService::syncTracking` `catch \Throwable` swallows** errors (silent `$added`, no rethrow); scheduled `shipments:sync-tracking`/`SyncShipmentTracking`.
 - **Notifications `ShouldQueue`:** `ShipmentDeliveredNotification`, `PaymentSucceededNotification` need a queue worker (`queue:work`); `notifications` table.
@@ -469,9 +494,9 @@ SANCTUM_STATEFUL_DOMAINS=localhost,oldigoldi.test
 - **`GET /checkout` page is public** (JS `token`→`/login`); only `POST /api/v1/checkout` needs auth. **`/admin` server-side `role_id===1`.**
 - **`/admin` token-SPA note:** server-side `/admin` relies on **web session**, not `localStorage` Bearer; **`POST /api/v1/auth/login` starts `web` session**; **`SANCTUM_STATEFUL_DOMAINS`** must include app host; `SESSION_*`, `APP_URL`; `sanctum/csrf-cookie`. (Not `auth:sanctum` on `/admin`.)
 - **`GET /api/v1/me` no `load('role')`** (still open); `GET /api/v1/auth/me` loads. 
-- **`OG.onAuthExpired` default `/login`.** 
+- **`OG.onAuthExpired` default `/login?returnTo=<current-page>`.** `safeReturnTo`.
 - **`ConvertEmptyStringsToNull` + `CheckoutRequest nullable`.** 
-- **Checkout insufficient-stock / inactive-product `422`.** **Finding: raw console error + toast presentation** still open (rejection correct); `POST /api/v1/cart/items` `422`. 
+- **Checkout insufficient-stock / inactive-product `422`.** Rejection correct; `responseMessage` extracts server `errors` + `message`; checkout + drawer + add-to-cart show error; inline checkout error + toast. **Raw `console.error` logging remains**; no repo-wide error-presentation redesign. `POST /api/v1/cart/items` `422`.
 - **`OrderStatusService` no transition matrix**; order `shipped`/`delivered` require `paid`/`processing` shipment etc.; **can't proceed past checkout to `paid`/`tracking` in UI without live DOKU webhook + cloudflared** (postponed; covered by `Http::fake` + simulated `paid`).
 - **Chat feature:** Not implemented (replaced by contact popup per project requirements).
 
@@ -488,7 +513,7 @@ SANCTUM_STATEFUL_DOMAINS=localhost,oldigoldi.test
 - Tests use SQLite in-memory (`phpunit.xml`). MySQL-specific features (MODIFY COLUMN, CHECK constraints, functional indexes) are guarded by driver checks.
 - `phpunit.xml` empties all credential env vars so tests never hit real APIs.
 - Unit tests (PaymentGatewayServiceTest, TrackingServiceTest) explicitly set credentials + use `Http::fake()`.
-- **86 tests, 258 assertions, all passing.**
+- **95 tests, 307 assertions, all passing.**
 
 ---
 
@@ -587,7 +612,7 @@ npm run build    # Vite production build
 4. **Web server uses PHP 8.3.26**, CLI uses 8.3.30 — slight version difference.
 5. **CA bundle** — web server doesn't have curl.cainfo set; code uses `C:\laragon\etc\ssl\cacert.pem` as fallback. On hosting, leave empty for system default.
 6. **Mixed content** — fixed via `trustProxies(at: '*')` + `URL::forceScheme('https')` in AppServiceProvider when APP_URL starts with https.
-7. **Test data** — customer@test.com / admin@test.com (password: password). Test product id=3, address id=4.
+7. **Test data (local development)** — `https://oldigoldi.test/`; admin `admin1@example.com` / `password` (`role_id=1`); customer `user1@example.com` / `password` (`role_id=2`). No test product/address ID is assumed.
 8. **Biteship origin** — uses personal address for sandbox. Change to real warehouse for production.
 9. **Biteship item category** — defaults to 'others' (not 'electronics' — Biteship rejects it).
 10. **DOKU amounts** — integers (no decimals); service converts automatically.

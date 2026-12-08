@@ -42,7 +42,8 @@ body.cart-open .cart-drawer { transform: none; visibility: visible; transition: 
 .cart-price { margin-top: 4px; font-size: 13px; font-weight: 700; }
 
 .qty { display: inline-flex; align-items: center; margin-top: 10px; border: 1px solid #dbe4f3; border-radius: 999px; background: #fff; }
-.qty button { width: 28px; height: 26px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font-size: 16px; line-height: 1; cursor: pointer; }
+.qty button { width: 28px; height: 26px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font-size: 16px; line-height: 1; cursor: pointer; overflow: hidden; }
+.qty button svg { display: block; margin: auto; }
 .qty button:hover { background: #e4eeff; color: var(--blue-700); }
 .qty span { min-width: 22px; text-align: center; font-size: 12px; font-weight: 700; }
 

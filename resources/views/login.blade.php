@@ -23,7 +23,7 @@
 
     <p class="error" id="login-error" style="display:none;"></p>
 
-    <p class="info">Belum ada akun? Buat <a href="/register">Akun</a></p>
+    <p class="info">Belum ada akun? Buat <a href="{{ request()->filled('returnTo') ? url('/register') . '?returnTo=' . urlencode(request()->query('returnTo')) : url('/register') }}">Akun</a></p>
 
     <button type="submit" class="btn-masuk" id="login-btn">Masuk</button>
 </form>
@@ -44,9 +44,13 @@ document.getElementById('login-form').addEventListener('submit', async function 
         const res = await window.OG.api.login({ email: email, password: password });
         if (res.ok && res.data && res.data.token) {
             localStorage.setItem('oldigoldi_token', res.data.token);
-            // Auto-redirect admin to dashboard, normal users to home
+            // Auto-redirect admin to dashboard, normal users back to their destination.
             const isAdmin = res.data.data?.role?.role_id === 1;
-            window.location.href = isAdmin ? '/admin' : '/';
+            const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+            const destination = window.OG.safeReturnTo
+                ? window.OG.safeReturnTo(returnTo, '/')
+                : '/';
+            window.location.href = isAdmin ? '/admin' : destination;
         } else {
             errorEl.textContent = res.data?.message || 'Login gagal';
             errorEl.style.display = 'block';
