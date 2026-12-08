@@ -67,7 +67,7 @@
                     <div class="detail-rating">
                         <div class="seller-contact">
                             <span>Hubungi penjual</span>
-                            <a href="https://wa.me/6281234567890?text=${waText}" target="_blank" rel="noopener" class="contact-icon" data-tip="Chat WhatsApp" aria-label="Chat penjual lewat WhatsApp">
+                            <a href="{{ route('whatsapp') }}?text=${waText}" target="_blank" rel="noopener" class="contact-icon" data-tip="Chat WhatsApp" aria-label="Chat penjual lewat WhatsApp">
                                 <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
                                     <path fill="#25d366" d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
                                     <path fill="#fff" transform="translate(6.2 6.2) scale(.48)" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
@@ -97,11 +97,8 @@
 
                     <div class="detail-actions">
                         <button type="button" class="detail-add" id="detail-add-to-cart" ${ready ? '' : 'disabled'}>
-                            ${ready ? 'Checkout' : 'Tidak tersedia'}
-                        </button>
-                        <button type="button" class="detail-cart" ${ready ? '' : 'disabled'}>
-                        Tambah ke Keranjang
-                        <svg viewBox="0 0 24 24"><path d="M6 8h12l1 13H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+                            ${ready ? 'Tambah ke Keranjang' : 'Tidak tersedia'}
+                            <svg viewBox="0 0 24 24"><path d="M6 8h12l1 13H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
                         </button>
                     </div>
 
@@ -155,6 +152,8 @@
                         window.OG.dom.toast('Produk ditambahkan ke keranjang', 'success');
                     } else {
                         window.OG.dom.toast(res.data?.message || 'Gagal menambahkan ke keranjang', 'error');
+                        // [DEMO] penanda demo: tampilan sudah login + laci. Ganti saat integrasi.
+                        window.location.href = "{{ route('akun.keranjang') }}";
                     }
                 } catch (e) {
                     window.OG.dom.toast('Gagal menambahkan ke keranjang', 'error');

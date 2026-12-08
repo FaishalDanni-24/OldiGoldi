@@ -14,7 +14,7 @@
         <span class="pill-outline">Pilihan terbaru</span>
         <h1>Upgrade teknologimu, bukan pengeluaranmu.</h1>
         <p>Perangkat pilihan yang sudah diperiksa, dibersihkan, dan siap menemani aktivitasmu.</p>
-        <a href="#" class="btn btn-white">Lihat koleksi
+        <a href="#explore-product-grid" class="btn btn-white">Lihat koleksi
             <svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </a>
     </div>
@@ -26,10 +26,8 @@
         <div class="toolbar-right">
             <span id="explore-product-count">0 produk</span>
             <select id="explore-sort" aria-label="Urutkan produk">
-                <option value="created_at desc">Terbaru</option>
                 <option value="price asc">Harga terendah</option>
                 <option value="price desc">Harga tertinggi</option>
-                <option value="created_at desc">Featured</option>
             </select>
         </div>
     </div>

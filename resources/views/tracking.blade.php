@@ -7,6 +7,7 @@
 @endpush
 
 @php
+    // [DEMO] Data pesanan di bawah adalah contoh. Ganti dengan data pesanan pengguna. Lihat INTEGRASI.md
     // Data contoh. Kondisi diatur lewat alamat:
     //   /tracking?profil=1                 belum ada pengiriman
     //   /tracking?profil=1&pesanan=1       ada pengiriman
@@ -41,7 +42,7 @@
 
 @section('content')
 <div class="tr">
-    <a href="{{ url('/explore') . $keep }}" class="tr-back">
+    <a href="{{ route('explore') . $keep }}" class="tr-back">
         <svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
         Kembali ke belanja
     </a>
@@ -66,7 +67,7 @@
             </span>
             <h2>Belum ada pengiriman</h2>
             <p>Setelah checkout berhasil, pesanan dan progres pengirimannya akan muncul di sini.</p>
-            <a href="{{ url('/explore') . $keep }}" class="tr-cta">
+            <a href="{{ route('explore') . $keep }}" class="tr-cta">
                 Jelajahi produk
                 <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
@@ -108,7 +109,7 @@
                         <div class="tr-ship">
                             <span>Total</span><strong>Rp {{ number_format($total, 0, ',', '.') }}</strong>
                         </div>
-                        <a href="{{ url('/tracking/detail') }}?profil=1&tahap={{ $order['stage'] }}" class="tr-detail">
+                        <a href="{{ route('akun.tracking.detail') }}?profil=1&tahap={{ $order['stage'] }}" class="tr-detail">
                             Lihat pengiriman
                             <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                         </a>

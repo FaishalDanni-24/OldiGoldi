@@ -7,13 +7,14 @@
 @endpush
 
 @php
+    // [DEMO] Data pesanan dan tahap di bawah adalah contoh. Ganti dengan data satu pesanan. Lihat INTEGRASI.md
     // Data contoh. Tahap diatur lewat alamat:
     //   /tracking/detail?profil=1&tahap=3   (1 sampai 5)
     $stage = min(5, max(1, (int) request('tahap', 4)));
 
     $steps = [
         ['title' => 'Pesanan dibuat',            'desc' => 'Pembayaran diterima dan pesananmu masuk antrean.',                  'time' => '6 Des 2026, 09:12'],
-        ['title' => 'Pemeriksaan OLDI',          'desc' => 'Pengecekan barang oleh kami.',                                      'time' => '6 Des 2026, 13:40'],
+        ['title' => 'Pemeriksaan OLDI',          'desc' => 'Unit lolos 30 titik pemeriksaan dan siap dikemas.',                  'time' => '6 Des 2026, 13:40'],
         ['title' => 'Pengemasan',                'desc' => 'Barang dibungkus aman dan diserahkan ke kurir.',                     'time' => '7 Des 2026, 08:05'],
         ['title' => 'Sedang dikirim',            'desc' => 'Paket dalam perjalanan menuju alamatmu.',                            'time' => '7 Des 2026, 15:30'],
         ['title' => 'Pesanan tiba',              'desc' => 'Paket sudah diterima. Cek barangmu dan nikmati garansinya.',         'time' => '9 Des 2026'],
@@ -35,7 +36,7 @@
 
 @section('content')
 <div class="td">
-    <a href="{{ url('/tracking') . $keep . ($keep ? '&' : '?') . 'pesanan=1' }}" class="td-back">
+    <a href="{{ route('akun.tracking') . $keep . ($keep ? '&' : '?') . 'pesanan=1' }}" class="td-back">
         <svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
         Kembali ke pengiriman
     </a>
