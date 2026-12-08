@@ -135,3 +135,15 @@
 @media (prefers-reduced-motion: reduce) {
     .co-back, .co-back svg, .co-outline-btn, .co-option, .co-pay, .co-pay svg, .co-wopt { transition: none; }
 }
+
+/* Kartu tunggal di tengah: "Login diperlukan" dan "Keranjang kosong" */
+.co-grid > .co-card:only-child {
+    grid-column: 1 / -1; width: min(520px, 100%); margin: 24px auto 0;
+    padding: 44px 36px 40px; text-align: center;
+}
+.co-grid > .co-card:only-child .co-card-head { display: block; padding: 0; }
+.co-grid > .co-card:only-child h2 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.03em; color: var(--ink); }
+.co-grid > .co-card:only-child p { margin-top: 12px; font-size: 15px; line-height: 1.7; color: var(--muted); }
+.co-grid > .co-card:only-child p a { color: var(--blue-700); font-weight: 700; }
+.co-grid > .co-card:only-child p a:hover { color: var(--blue-900); text-decoration: underline; text-underline-offset: 3px; }
+.co-grid > .co-card:only-child a.co-pay { width: auto; display: inline-flex; margin-top: 26px; padding: 0 44px; }

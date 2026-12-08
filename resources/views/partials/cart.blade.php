@@ -1,4 +1,5 @@
 {{-- Keranjang (statis): dibuka lewat ?keranjang=1 atau ?keranjang=kosong --}}
+{{-- [DEMO] Isi laci memakai $cartItems dari layout. Tombol - dan + belum berfungsi. Lihat INTEGRASI.md --}}
 <a href="{{ $link() }}" class="cart-overlay" aria-label="Tutup keranjang" tabindex="-1"></a>
 <aside class="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title" aria-hidden="{{ $cartOpen ? 'false' : 'true' }}">
     <div class="cart-head">
@@ -10,9 +11,9 @@
 
     @if (! $loggedIn)
         <div class="cart-empty">
-            <h3>Login menggunakan keranjang</h3>
+            <h3>Login untuk menggunakan keranjang</h3>
             <p>Kamu harus login untuk mendapatkan akses lebih</p>
-            <a href="{{ url('/register') }}" class="cart-checkout">Buat Akun</a>
+            <a href="{{ route('login') }}" class="cart-checkout">LOGIN</a>
         </div>
     @elseif (count($cartItems))
         <div class="cart-items">
@@ -38,7 +39,7 @@
         <div class="cart-foot">
             <div class="cart-row"><span>Subtotal</span><span>Rp {{ number_format($cartTotal, 0, ',', '.') }}</span></div>
             <div class="cart-row cart-total"><span>Total</span><strong>Rp {{ number_format($cartTotal, 0, ',', '.') }}</strong></div>
-            <a href="{{ url('/checkout') }}" class="cart-checkout">Lanjut ke checkout
+            <a href="{{ route('akun.checkout') }}" class="cart-checkout">Lanjut ke checkout
                 <svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
         </div>
@@ -49,7 +50,7 @@
             </div>
             <h3>Keranjangmu masih kosong</h3>
             <p>Temukan perangkat bekas berkualitas di OLDI.</p>
-            <a href="{{ url('/explore') }}" class="cart-checkout">Mulai belanja</a>
+            <a href="{{ route('explore') }}" class="cart-checkout">Mulai belanja</a>
         </div>
     @endif
 </aside>
