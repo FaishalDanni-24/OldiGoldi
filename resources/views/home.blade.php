@@ -85,7 +85,7 @@
             const category = p.category ? p.category.category_name : 'Elektronik';
             const price = Number(p.price || 0);
             const stock = Number(p.stock || 0);
-            const ready = stock > 0;
+            const ready = stock > 0 && p.product_status === 'active';
             const badge = p.condition_grade ? p.condition_grade.replace(/_/g, ' ') : '';
             const oldPrice = Number(p.old_price || 0);
             const discount = oldPrice > price ? Math.round((1 - price / oldPrice) * 100) : 0;

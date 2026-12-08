@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Carts\Cart;
 use App\Models\Carts\CartItem;
 use App\Models\Products\Product;
+use App\Models\Products\ProductImage;
 use App\Models\Users\Role;
 use App\Models\Users\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -17,6 +18,7 @@ class CartTest extends TestCase
     private function customer(): User
     {
         $role = Role::factory()->create(['role_name' => 'customer']);
+
         return User::factory()->create(['role_id' => $role->role_id, 'account_status' => 'active']);
     }
 
@@ -49,6 +51,28 @@ class CartTest extends TestCase
             'product_id' => $product->product_id,
             'quantity' => 2,
         ]);
+    }
+
+    public function test_customer_can_view_cart_product_images_and_category(): void
+    {
+        $user = $this->customer();
+        $product = Product::factory()->create(['product_status' => 'active', 'stock' => 5, 'price' => 100000]);
+        $image = ProductImage::factory()->create([
+            'product_id' => $product->product_id,
+            'image_url' => 'https://example.test/product.jpg',
+            'is_primary' => true,
+        ]);
+
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/cart/items', [
+            'product_id' => $product->product_id,
+            'quantity' => 1,
+        ])->assertStatus(201);
+
+        $this->actingAs($user, 'sanctum')->getJson('/api/v1/cart')
+            ->assertStatus(200)
+            ->assertJsonPath('data.items.0.product.category.category_id', $product->category_id)
+            ->assertJsonPath('data.items.0.product.images.0.image_url', $image->image_url)
+            ->assertJsonPath('data.items.0.product.primary_image.image_url', $image->image_url);
     }
 
     public function test_adding_same_product_increments_quantity(): void

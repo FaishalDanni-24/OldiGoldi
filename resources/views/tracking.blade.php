@@ -6,43 +6,9 @@
     <link rel="stylesheet" href="{{ asset('css/tracking.css') }}">
 @endpush
 
-@php
-    // [DEMO] Data pesanan di bawah adalah contoh. Ganti dengan data pesanan pengguna. Lihat INTEGRASI.md
-    // Data contoh. Kondisi diatur lewat alamat:
-    //   /tracking?profil=1                 belum ada pengiriman
-    //   /tracking?profil=1&pesanan=1       ada pengiriman
-    $hasOrders = request()->has('pesanan');
-    $orders = $hasOrders ? [
-        [
-            'no'      => 'OLD-240612-0031',
-            'date'    => '6 Des 2026',
-            'status'  => 'Sedang dikirim',
-            'stage'   => 4,
-            'courier' => 'JNE Reguler',
-            'eta'     => '9 Des 2026',
-            'items'   => [
-                ['cat' => 'Kamera', 'name' => 'Canon EOS 80D Body', 'qty' => 1, 'price' => 7399000],
-            ],
-        ],
-        [
-            'no'      => 'OLD-240609-0017',
-            'date'    => '5 Des 2026',
-            'status'  => 'Pengemasan',
-            'stage'   => 3,
-            'courier' => 'SiCepat Halu',
-            'eta'     => '10 Des 2026',
-            'items'   => [
-                ['cat' => 'Smartphone', 'name' => 'iPhone 12 128GB', 'qty' => 1, 'price' => 6299000],
-                ['cat' => 'Audio', 'name' => 'Sony WH-1000XM4', 'qty' => 1, 'price' => 2399000],
-            ],
-        ],
-    ] : [];
-    $keep = request()->has('profil') ? '?profil=1' : '';
-@endphp
-
 @section('content')
 <div class="tr">
-    <a href="{{ route('explore') . $keep }}" class="tr-back">
+    <a href="{{ route('explore') }}" class="tr-back">
         <svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
         Kembali ke belanja
     </a>
@@ -53,70 +19,127 @@
         <p>Lihat semua pesanan yang sedang diproses, dalam perjalanan, atau sudah tiba.</p>
     </header>
 
-    @if (count($orders) === 0)
-        <section class="tr-empty">
-            <span class="tr-empty-icon">
-                {{-- Ikon van pengantar paket (berbeda dari ikon truk di menu) --}}
-                <svg viewBox="0 0 48 48">
-                    <path d="M4 14h23v20H4z"/>
-                    <path d="M27 20h8l7 7v7H27z"/>
-                    <circle cx="14" cy="36" r="3.5"/>
-                    <circle cx="35" cy="36" r="3.5"/>
-                    <path d="M9 21h9M9 26h6"/>
-                </svg>
-            </span>
-            <h2>Belum ada pengiriman</h2>
-            <p>Setelah checkout berhasil, pesanan dan progres pengirimannya akan muncul di sini.</p>
-            <a href="{{ route('explore') . $keep }}" class="tr-cta">
-                Jelajahi produk
-                <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-            </a>
-        </section>
-    @else
-        <section class="tr-list">
-            @foreach ($orders as $order)
-                @php $total = collect($order['items'])->sum(fn ($i) => $i['price'] * $i['qty']); @endphp
-                <article class="tr-order">
-                    <div class="tr-order-top">
-                        <div>
-                            <span class="tr-no">{{ $order['no'] }}</span>
-                            <span class="tr-date">Dipesan {{ $order['date'] }}</span>
-                        </div>
-                        <span class="tr-status {{ $order['status'] === 'Sedang dikirim' ? 'is-ship' : 'is-pack' }}">{{ $order['status'] }}</span>
-                    </div>
-
-                    <ul class="tr-items">
-                        @foreach ($order['items'] as $item)
-                            <li>
-                                <span class="tr-thumb"></span>
-                                <div class="tr-item-info">
-                                    <span class="tr-cat">{{ $item['cat'] }}</span>
-                                    <strong>{{ $item['name'] }}</strong>
-                                    <span class="tr-qty">{{ $item['qty'] }} unit</span>
-                                </div>
-                                <span class="tr-price">Rp {{ number_format($item['price'] * $item['qty'], 0, ',', '.') }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
-
-                    <div class="tr-order-foot">
-                        <div class="tr-ship">
-                            <span>Kurir</span><strong>{{ $order['courier'] }}</strong>
-                        </div>
-                        <div class="tr-ship">
-                            <span>Estimasi tiba</span><strong>{{ $order['eta'] }}</strong>
-                        </div>
-                        <div class="tr-ship">
-                            <span>Total</span><strong>Rp {{ number_format($total, 0, ',', '.') }}</strong>
-                        </div>
-                        <a href="{{ route('akun.tracking.detail') }}?profil=1&tahap={{ $order['stage'] }}" class="tr-detail">
-                            Lihat pengiriman
-                            <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                        </a>
-                    </div>
-                </article>
-            @endforeach
-        </section>
-    @endif
+    <div id="tracking-orders">
+        <section class="tr-empty"><p>Memuat pesanan...</p></section>
+    </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(async function () {
+    const container = document.getElementById('tracking-orders');
+    const token = localStorage.getItem('oldigoldi_token');
+
+    const statusLabels = {
+        pending_payment: 'Menunggu pembayaran',
+        paid: 'Pembayaran diterima',
+        processing: 'Pengemasan',
+        shipped: 'Sedang dikirim',
+        delivered: 'Pesanan tiba',
+        completed: 'Selesai',
+        cancelled: 'Dibatalkan',
+        refunded: 'Dikembalikan',
+    };
+
+    function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function (character) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[character];
+        });
+    }
+
+    function formatRp(value) {
+        return 'Rp ' + Number(value || 0).toLocaleString('id-ID');
+    }
+
+    function formatDate(value) {
+        if (!value) return '-';
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+        return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+    }
+
+    function emptyState() {
+        return `
+            <section class="tr-empty">
+                <span class="tr-empty-icon">
+                    <svg viewBox="0 0 48 48"><path d="M4 14h23v20H4z"/><path d="M27 20h8l7 7v7H27z"/><circle cx="14" cy="36" r="3.5"/><circle cx="35" cy="36" r="3.5"/><path d="M9 21h9M9 26h6"/></svg>
+                </span>
+                <h2>Belum ada pengiriman</h2>
+                <p>Setelah checkout berhasil, pesanan dan progres pengirimannya akan muncul di sini.</p>
+                <a href="{{ route('explore') }}" class="tr-cta">Jelajahi produk</a>
+            </section>`;
+    }
+
+    if (!token) {
+        container.innerHTML = `
+            <section class="tr-empty">
+                <h2>Login diperlukan</h2>
+                <p>Masuk untuk melihat pesanan dan pengirimanmu.</p>
+                <a href="{{ route('login') }}" class="tr-cta">Masuk</a>
+            </section>`;
+        return;
+    }
+
+    try {
+        const response = await window.OG.api.orders({ per_page: 50 });
+        if (!response.ok || !response.data) throw new Error('Failed to load orders');
+        const orders = response.data.data || [];
+
+        if (!orders.length) {
+            container.innerHTML = emptyState();
+            return;
+        }
+
+        container.innerHTML = `
+            <section class="tr-list">
+                ${orders.map(function (order) {
+                    const items = order.items || [];
+                    const shipments = order.shipments || [];
+                    const shipment = shipments[0] || null;
+                    const courier = shipment ? (shipment.courier_name || shipment.courier_code || '-') : 'Belum ada kurir';
+                    const eta = shipment && (shipment.delivered_at || shipment.shipped_at) ? formatDate(shipment.delivered_at || shipment.shipped_at) : '-';
+                    const status = order.order_status || 'pending_payment';
+                    const shipped = status === 'shipped' || status === 'delivered' || status === 'completed';
+
+                    return `
+                        <article class="tr-order">
+                            <div class="tr-order-top">
+                                <div>
+                                    <span class="tr-no">${escapeHtml(order.order_number || order.order_id)}</span>
+                                    <span class="tr-date">Dipesan ${formatDate(order.created_at)}</span>
+                                </div>
+                                <span class="tr-status ${shipped ? 'is-ship' : 'is-pack'}">${escapeHtml(statusLabels[status] || status)}</span>
+                            </div>
+                            <ul class="tr-items">
+                                ${items.map(function (item) {
+                                    return `
+                                        <li>
+                                            <span class="tr-thumb"></span>
+                                            <div class="tr-item-info">
+                                                <span class="tr-cat">${escapeHtml(item.sku_snapshot || '')}</span>
+                                                <strong>${escapeHtml(item.product_name_snapshot || 'Produk')}</strong>
+                                                <span class="tr-qty">${Number(item.quantity || 0)} unit</span>
+                                            </div>
+                                            <span class="tr-price">${formatRp(item.line_total ?? (Number(item.unit_price || 0) * Number(item.quantity || 0)))}</span>
+                                        </li>`;
+                                }).join('')}
+                            </ul>
+                            <div class="tr-order-foot">
+                                <div class="tr-ship"><span>Kurir</span><strong>${escapeHtml(courier)}</strong></div>
+                                <div class="tr-ship"><span>Waktu kirim</span><strong>${escapeHtml(eta)}</strong></div>
+                                <div class="tr-ship"><span>Total</span><strong>${formatRp(order.total_amount)}</strong></div>
+                                <a href="{{ route('akun.tracking.detail') }}?order_id=${encodeURIComponent(order.order_id)}" class="tr-detail">
+                                    Lihat pengiriman
+                                </a>
+                            </div>
+                        </article>`;
+                }).join('')}
+            </section>`;
+    } catch (e) {
+        console.error('Tracking load error:', e);
+        container.innerHTML = '<section class="tr-empty"><h2>Gagal memuat pengiriman</h2><p>Coba lagi nanti.</p></section>';
+    }
+})();
+</script>
+@endpush

@@ -39,7 +39,7 @@
         const category = p.category ? p.category.category_name : 'Elektronik';
         const price = Number(p.price || 0);
         const stock = Number(p.stock || 0);
-        const ready = stock > 0;
+        const ready = stock > 0 && p.product_status === 'active';
         const discount = p.old_price ? Math.round((1 - price / p.old_price) * 100) : 0;
         const primary = (p.images && p.images.find(img => img.is_primary)) || p.primary_image;
         const mainImage = primary ? primary.image_url : '';
@@ -148,13 +148,16 @@
                 }
                 try {
                     const res = await window.OG.api.addToCart(p.product_id, 1);
-                    if (res.ok) {
-                        window.OG.dom.toast('Produk ditambahkan ke keranjang', 'success');
-                    } else {
-                        window.OG.dom.toast(res.data?.message || 'Gagal menambahkan ke keranjang', 'error');
-                        // [DEMO] penanda demo: tampilan sudah login + laci. Ganti saat integrasi.
-                        window.location.href = "{{ route('akun.keranjang') }}";
+                    if (!res.ok) {
+                        const message = window.OG.responseMessage
+                            ? window.OG.responseMessage(res, 'Gagal menambahkan ke keranjang')
+                            : (res.data?.message || 'Gagal menambahkan ke keranjang');
+                        window.OG.dom.toast(message, 'error');
+                        return;
                     }
+
+                    if (window.OG.refreshCart) await window.OG.refreshCart();
+                    window.OG.dom.toast('Produk ditambahkan ke keranjang', 'success');
                 } catch (e) {
                     window.OG.dom.toast('Gagal menambahkan ke keranjang', 'error');
                 }

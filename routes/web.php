@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -68,7 +69,7 @@ Route::get('/whatsapp', function (Request $request) {
 
 /* B. SUDAH PUNYA AKUN */
 
-// [DEMO] Kembali ke halaman asal (dari /login atau /register: ke beranda).
+// Kembali ke halaman asal dan buka bagian akun/cart yang diminta.
 $kembaliKe = function (Request $request, array $params = []) {
     $back = url()->previous(route('home'));
 
@@ -86,21 +87,17 @@ $kembaliKe = function (Request $request, array $params = []) {
 
 Route::prefix('akun')->name('akun.')->group(function () use ($kembaliKe) {
 
-    // [DEMO] ketika tampilan dh punya akun.
     Route::get('/', function (Request $request) use ($kembaliKe) {
-        session(['demo.profil' => true]);
         return $kembaliKe($request);
     })->name('profil');
 
     // (layout) Menu profil terbuka
     Route::get('/menu', function (Request $request) use ($kembaliKe) {
-        session(['demo.profil' => true]);
         return $kembaliKe($request, ['menu' => 1]);
     })->name('menu');
 
     // (layout) Jendela Settings
     Route::get('/settings', function (Request $request) use ($kembaliKe) {
-        session(['demo.profil' => true]);
         return $kembaliKe($request, ['settings' => 1]);
     })->name('settings');
 
@@ -117,10 +114,12 @@ Route::prefix('akun')->name('akun.')->group(function () use ($kembaliKe) {
         return view('tracking-detail');
     })->name('tracking.detail');
 
-    // [DEMO] Keluar: mematikan tampilan sudah login. Ganti dengan logout sungguhan.
-    Route::get('/logout', function (Request $request) use ($kembaliKe) {
-        session()->forget('demo.profil');
-        return $kembaliKe($request);
+    Route::get('/logout', function (Request $request) {
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect(route('home'));
     })->name('logout');
 });
 
@@ -129,8 +128,7 @@ Route::get('/checkout', function () {
     return view('checkout');
 })->name('akun.checkout');
 
-
-//  Admin 
+//  Admin
 Route::prefix('admin')->name('admin.')->middleware(['web', 'admin'])->group(function () {
     Route::view('/', 'admin.dashboard')->name('dashboard');
     Route::view('/produk', 'admin.products.index')->name('products');

@@ -16,7 +16,11 @@ class CartController extends Controller
     {
         $cart = $this->cartService->getOrCreateCart($request->user());
 
-        return response()->json(['data' => new CartResource($cart->load('items.product'))]);
+        return response()->json(['data' => new CartResource($cart->load([
+            'items.product.category',
+            'items.product.images',
+            'items.product.primaryImage',
+        ]))]);
     }
 
     public function clear(Request $request): JsonResponse
