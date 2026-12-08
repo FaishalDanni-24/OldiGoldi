@@ -199,16 +199,49 @@
       const qs = new URLSearchParams(params).toString();
       return this.get('/categories' + (qs ? '?' + qs : ''));
     },
+    createCategory: function (data) {
+      return this.post('/categories', data);
+    },
+    updateCategory: function (id, data) {
+      return this.patch('/categories/' + id, data);
+    },
+    deleteCategory: function (id) {
+      return this.delete('/categories/' + id);
+    },
 
     // ------------------------------------------------------------------
     // Products
     // ------------------------------------------------------------------
+    createProduct: function (data) {
+      return this.post('/products', data);
+    },
+    updateProduct: function (id, data) {
+      return this.patch('/products/' + id, data);
+    },
+    deleteProduct: function (id) {
+      return this.delete('/products/' + id);
+    },
+    toggleProductStatus: function (id) {
+      return this.patch('/products/' + id + '/toggle-status', {});
+    },
     products: function (params = {}) {
       const qs = new URLSearchParams(params).toString();
       return this.get('/products' + (qs ? '?' + qs : ''));
     },
     product: function (id) {
       return this.get('/products/' + id);
+    },
+    getProductImages: function (productId) {
+      return this.get('/products/' + productId + '/images');
+    },
+    createProductImage: function (productId, data) {
+      return this.post('/products/' + productId + '/images', data);
+    },
+    updateProductImage: function (imageId, data) {
+      return this.patch('/product-images/' + imageId, data);
+    },
+    deleteProductImage: function (imageId) {
+      return this.delete('/product-images/' + imageId);
     },
 
     // ------------------------------------------------------------------
@@ -241,6 +274,18 @@
     },
 
     // ------------------------------------------------------------------
+    // Admin users + roles
+    // ------------------------------------------------------------------
+    adminUsers: function (params = {}) {
+      const qs = new URLSearchParams(params).toString();
+      return this.get('/admin/users' + (qs ? '?' + qs : ''));
+    },
+    adminUser: function (id) { return this.get('/admin/users/' + id); },
+    updateUserStatus: function (id, accountStatus) { return this.patch('/admin/users/' + id + '/status', { account_status: accountStatus }); },
+    updateUserRole: function (id, roleId) { return this.patch('/admin/users/' + id + '/role', { role_id: roleId }); },
+    roles: function () { return this.get('/roles'); },
+
+    // ------------------------------------------------------------------
     // Checkout / Orders
     // ------------------------------------------------------------------
     checkout: function (data) {
@@ -253,6 +298,27 @@
     adminOrders: function (params = {}) {
       const qs = new URLSearchParams(params).toString();
       return this.get('/admin/orders' + (qs ? '?' + qs : ''));
+    },
+    adminOrderStats: function () {
+      return this.get('/admin/orders/stats');
+    },
+    updateOrderStatus: function (id, status, note) {
+      return this.patch('/orders/' + id + '/status', { status: status, note: note || null });
+    },
+    createShipment: function (orderId, data) {
+      return this.post('/orders/' + orderId + '/shipment', Object.assign({ order_id: orderId }, data || {}));
+    },
+    getShipment: function (id) {
+      return this.get('/shipments/' + id);
+    },
+    syncShipment: function (id) {
+      return this.post('/shipments/' + id + '/track', {});
+    },
+    cancelShipment: function (id) {
+      return this.post('/shipments/' + id + '/cancel', {});
+    },
+    getShipmentTrackingEvents: function (id) {
+      return this.get('/shipments/' + id + '/tracking-events');
     },
     order: function (id) {
       return this.get('/orders/' + id);

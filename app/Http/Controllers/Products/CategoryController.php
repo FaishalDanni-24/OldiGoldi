@@ -50,6 +50,10 @@ class CategoryController extends Controller
 
     public function destroy(Category $category): JsonResponse
     {
+        if ($category->products()->exists()) {
+            return response()->json(['message' => 'Category cannot be deleted while products reference it.'], 422);
+        }
+
         $category->delete();
 
         return response()->json(['message' => 'Category deleted.']);

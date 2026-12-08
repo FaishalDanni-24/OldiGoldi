@@ -53,7 +53,7 @@ routes/
 resources/
   views/                     # Blade layouts + frontend + admin views (connected to /api/v1 via window.OG.api)
     layouts/app.blade.php    # main frontend layout (navbar: Home, Explore, About, Login, Bag) + loads js/app.js
-    layouts/admin.blade.php  # admin layout (sidebar: Dashboard, Produk, Cek & Tes, Pesanan, Pengaturan) + loads js/app.js
+    layouts/admin.blade.php  # admin layout (sidebar: Dashboard, Produk, Pengguna, Pesanan; Kategori from Produk) + loads js/app.js
     components/product-card.blade.php
     about.blade.php          # About page; user-supplied content centered; scoped responsive styles
     home.blade.php           # homepage — fetches featured products + images from /api/v1/products
@@ -69,11 +69,12 @@ resources/
     partials/settings.blade.php # real profile settings + account fields
     admin/
       dashboard.blade.php    # admin dashboard — fetches profile + orders from API
-      products/index.blade.php   # admin product list — fetches products from /api/v1/products
-      products/form.blade.php    # admin product form (static, not yet API-connected)
-      orders.blade.php       # admin orders list — fetches orders from /api/v1/orders with status update
-      settings.blade.php     # admin settings (static form)
-      inspections.blade.php  # admin inspection checklist (static form)
+      products/index.blade.php   # real product list + create/edit/delete/toggle + category/stock/status + filters + pagination + images-if-loaded
+      products/form.blade.php    # real admin product create/edit + stock/status/pricing/category/condition + validation + external images
+      categories.blade.php   # real category create/edit/toggle/delete
+      orders.blade.php       # admin order list + filters + pagination
+      order-detail.blade.php # order + payment + shipment + tracking + status
+      users.blade.php        # real users + roles + account status + protections
   css/app.css                # Tailwind v4 input + theme font
   js/app.js                  # API client (window.OG.api) — fetch-based client for /api/v1 endpoints
 public/
@@ -215,10 +216,16 @@ These are local seeded test accounts; do not use them in production.
   - `about` `/about` named `about`; `@extends('layouts.app')`; `@section('title','About | OLDI.')`; user content in `@section('content')`; `.about-page` scoped centering + responsive width + `margin:auto` + `text-align:center` + spacing/line-height; shared layout still renders; **About** `<a href="{{ route('about') }}" class="nav-link">`; real-browser click verified.
   - `welcome`: default Laravel welcome (unchanged)
 - **Admin views (API-connected, require admin role `role_id===1`):** unchanged in scope:
-  - `dashboard`: `me` + orders; stats + recent.
-  - `products/index`: `GET /products`; admin table.
-  - `orders`: `GET /admin/orders`; `PATCH /orders/{id}/status`; `OG.api.adminOrders`.
-- **Static views (not yet API-connected):** `admin/products/form`, `admin/settings`, `admin/inspections`
+  - `dashboard`: `me` + `adminOrders` + `adminOrderStats`; **all-user** `total_orders`, `pending_payment`, `processing`, `delivered`, `revenue`, recent orders; revenue = `paid`, `processing`, `shipped`, `delivered`, `completed`; excludes `pending_payment`, `cancelled`, `refunded`.
+  - `products/index`: `GET /products`; admin table + create/edit/delete/toggle + filters + pagination + category link + image-if-loaded.
+  - **Admin Phase 2 — images + categories:**
+    - `admin.products.form` edit `@if($productId)` **external `image_url` only; no file upload / server-side image storage**. `GET /products/{id}/images`; `POST`; `PATCH /product-images/{id}` `image_url`,`is_primary`,`sort_order`; `DELETE`; list + preview + reorder + set-primary + edit URL + delete. **No-primary** allowed; customer picks `primary_image` → `images[0]` → placeholder. Admin list uses `primary_image` / `images[0]`. `image_url` PATCH backend + validation. No minimum-primary DB constraint added.
+    - `admin.categories` `/admin/kategori`; uses `POST /categories`, `PATCH /categories/{id}`, `DELETE`, fields `category_name`, `slug`, `description`, `is_active`; auto slug on create when empty; active/inactive; list + create + edit + toggle + delete; validation + server `message`. `CategoryController::destroy` rejects deletion while products reference category. `GET /categories`, `active_only`.
+    - Category manager linked from `admin.products`.
+  - `users`: **Admin Phase 4** `admin.users` `/admin/users`; `GET /admin/users`, `GET /admin/users/{id}`, `PATCH /admin/users/{id}/status`, `PATCH /admin/users/{id}/role`, `GET /roles`. Real `user_id`, `role_id`, `role`, `name`, `email`, `phone_number`, `account_status=active/pending_verification/blocked`, `email_verified_at`, `created_at`, `updated_at`. Search name/email/phone; `role_id`, `account_status`, pagination. Status + `role_id`. Real profile `PATCH /me`, `name`, `email`, `phone_number`, separate from shop settings. Admin `role_id===1`, `EnsureAdmin`, `UserPolicy::viewAny`, `view`, `update`. Protections last admin, self-disable, self-demotion, `role_id=1` only admin, non-admin `role_id=1` escalation, restore on failure. Role CRUD not wired. `PATCH /me` cannot change `role_id`.
+  - **Admin Phase 5 — settings + inspections removed.** `admin.settings`, `admin.inspections`, `/admin/pengaturan`, `/admin/cek-tes`, `admin/settings`, `admin/inspections`, `/pengaturan`, `/cek-tes`, hardcoded shop fees, `subtotal + shipping(0) − discount(0)` no extra fees; no discount/shipping beyond `0`; no warranty/guarantee; no payment-method settings; **only DOKU**; no `old_price`. **Contacts:** only **WhatsApp**; `/whatsapp`, no contact form; number source `services.tracking.origin.contact_phone`, environment `BITESHIP_ORIGIN_CONTACT_PHONE`; no `.env` reading by agent; no hardcoded fallback; normalize non-digits, leading `0`→`62`; `?text`. No inspections schema/API; no `render`; no unrelated contacts.
+  - `orders`: `GET /admin/orders` + `GET /admin/orders/stats`; `PATCH /orders/{id}/status`; `OG.api.adminOrders`, `adminOrderStats`, `updateOrderStatus`. **Admin Phase 3:** all-user list + `order_status`, `payment_status`, `shipment_status`, `search` filters + pagination; accurate payment `payment_status`, `provider`, `provider_order_id`, `provider_transaction_id`, `payment_method`, `amount`, `payment_url`, `paid_at`, `expires_at`; shipment; `customer`, `customer_note`; created `created_at`; total; payment revenue `paid` + `processing` + `shipped` + `delivered` + `completed`. **Order detail** `admin.orders.detail` `/admin/pesanan/{order}`; `order`, `items`, `payment`, `shipments`, `status_histories`, `address`, `recipient_*`, `shipping_*`, snapshots; status + optional `note`; failure restores previous; known **no transition matrix**; cancelled + `refunded`. **Shipment:** `POST /orders/{order}/shipment`, requires `paid`/`processing`, `courier_company`, `courier_type`, optional `delivery_type`, `delivery_date`, `delivery_time`, `courier_insurance`, `order_note`, `order_id`; `shipments`; `tracking_events`; `POST /shipments/{id}/track`, `POST /shipments/{id}/cancel`; `courier_name`, `courier_code`, `tracking_number`, `shipment_status`, `shipped_at`, `delivered_at`, `last_synced_at`, `tracking_provider`, `provider_shipment_id`, `provider_tracking_id`. **No live Biteship test**; known shipment cancel local-only + no order revert + no tracking event; **Payment cancel/refund local-only** unless separately scoped.
+- **Admin Phase 5 removals:** `admin/settings`, `admin/inspections`, `admin.settings`, `admin.inspections`, `/admin/pengaturan`, `/admin/cek-tes` removed; no backend calls. `admin/products/form`, `admin/settings`, `admin/inspections` stale references removed. Real profile settings are **`akun.settings` + `PATCH /me`, not shop settings.**
 - **Build tooling:** Vite + Laravel plugin + Tailwind v4 + Bunny Fonts; `npm run build`; `npm run dev`; `composer.json dev`; **`public/js/app.js` copy**; `view:cache`; `optimize:clear`. Only `@vite` in `welcome`; shared pages use compiled `public/css`.
 
 ### Section L — Frontend routing, `@push`, auth hardening, checkout inputs (recent)
@@ -247,9 +254,9 @@ These are local seeded test accounts; do not use them in production.
 - Feature + unit tests; project uses **Pest** runner (PHPUnit-style classes + `test_*`, `artisan make:test`)
 - `notifications` table migration (for notification layer)
 - phpunit.xml: emptied credential env vars for deterministic tests
-- **95 tests, 307 assertions, all passing.** Phase tests use `Http::fake()` + `Http::preventStrayRequests` + `Notification::fake` (no real APIs): AuthTest, AdminOrdersTest, OrderStatusAuthorizationTest, OrderPolicyTest, CheckoutSecurityTest, PaymentControllerTest, ShipmentControllerTest, UserFlowTest, AdminRouteTest, CartTest, CheckoutTest.
-- Added regression tests: real cart image/category; reusable checkout address + reuse; checkout `customer_note`; subtotal + zero shipping/discount; search + active/in-stock + `primary_image`; first available image when `primary_image` empty; `customer_note` single label; search recommendations removed; About + navbar link + centered content; `customer_note` etc.
-- Browser checks (in-app, real seeded customer/admin + logged-out): shared real user; all `akun.*`; checkout; cart; homepage; explore; detail; product image; per-product `customer_note`; search; remove icon; **About**; no console errors. **No live DOKU/Biteship webhook testing.**
+- **123 tests, 552 assertions, all passing.** Phase tests use `Http::fake()` + `Http::preventStrayRequests` + `Notification::fake` (no real APIs): AuthTest, AdminOrdersTest, OrderStatusAuthorizationTest, OrderPolicyTest, CheckoutSecurityTest, PaymentControllerTest, ShipmentControllerTest, UserFlowTest, AdminRouteTest, CartTest, CheckoutTest, AdminProductTest, AdminProductImagesAndCategoriesTest, AdminOrdersTest additions, AdminUserRolesPermissionsTest, AdminSettingsInspectionsRemovalTest.
+- Added regression tests: real cart image/category; reusable checkout address + reuse; checkout `customer_note`; subtotal + zero shipping/discount; search + active/in-stock + `primary_image`; first available image when `primary_image` empty; `customer_note` single label; search recommendations removed; About + navbar link + centered content; `customer_note`; Admin product create/update/delete/toggle + validation + admin auth; accurate product list + filters + pagination + create/edit routes.
+- Browser checks (in-app, real seeded customer/admin + logged-out): shared real user; all `akun.*`; checkout; cart; homepage; explore; detail; product image; per-product `customer_note`; search; remove icon; **About**; admin product + images + category + order + shipment rendering; no console errors. **No live DOKU/Biteship webhook testing.** **Full live webhook testing will be done when user explicitly asks it.**
 - `php artisan test`, `vendor/bin/pint --dirty --format agent`, `npm run build`, rendered-Blade + inline JS syntax checks, `php artisan view:cache`, `php artisan optimize:clear`, `git diff --check`; `resources/js/app.js` synced to `public/js/app.js`. Build passes with optional `fontaine` notice.
 
 ### Integration Plan — Phases 0–8
@@ -260,7 +267,7 @@ These are local seeded test accounts; do not use them in production.
 - **Phase 4:** Biteship sync + webhook (syncTracking rewritten, VerifyTrackingSignature for Biteship, handleWebhook, commands)
 - **Phase 5:** Webhook registration & IP allowlist (verified public routes, 200 probes, index migration)
 - **Phase 6:** Data model migrations (provider_tracking_id, product dimensions, provider_order_id index)
-- **Phase 7:** Tests & sandbox validation (mocked HTTP unit tests, DOKU/Biteship-shaped payloads, `Http::fake()`, **95 tests / 307 assertions passing**; **live webhook tests postponed**)
+- **Phase 7:** Tests & sandbox validation (mocked HTTP unit tests, DOKU/Biteship-shaped payloads, `Http::fake()`, **123 tests / 552 assertions passing**; **full live webhook testing will be done when user explicitly asks it**)
 - **Phase 8:** Hardening (ExternalServiceException, 502 handling, timestamp freshness, replay protection, rate limiting)
 
 ### End-to-End Verification (real sandbox APIs)
@@ -475,12 +482,12 @@ SANCTUM_STATEFUL_DOMAINS=localhost,oldigoldi.test
 - **ShipmentService:** Not created separately; tracking logic lives in `TrackingService`.
 - **Biteship origin from dashboard:** Currently uses env-based origin. Could support `origin_location_id` from Biteship dashboard.
 - **Product weight/dimensions:** Added to schema but seeders/factories don't populate them (defaults used → Biteship defaults 200g/10cm).
-- **Static admin views:** `admin/products/form`, `admin/settings`, `admin/inspections` still use static HTML forms, not connected to API.
+- **Admin Phase 5 removals:** removed `admin/settings`, `admin/inspections`, `admin.settings`, `admin.inspections`, `/admin/pengaturan`, `/admin/cek-tes`. **Admin product create/edit/delete/toggle + corrected list + filters + pagination + Admin Phase 2 external image/category + Admin Phase 4 users/roles** implemented. No placeholder shop settings or inspection checklist.
 - **Admin orders listing — IMPLEMENTED:** `GET /api/v1/admin/orders` (`admin`, paginated, `per_page`, all users, `items/payment/shipments/customer.role`, `{"data":[...]}`); admin orders view uses `OG.api.adminOrders`. (`OrderController::index` remains own-orders.)
-- **Admin product form:** Create/update product via `/api/v1/products` (admin) not yet wired to the admin products/form Blade view.
-- **Policy wiring incomplete:** `AuthorizesRequests` enabled; order policies called; `ProductController`/`AddressController`/`UserController` don't all `$this->authorize(...)` (rely on `admin` middleware + `authorizeOwner`). `OrderPolicy::viewAny` returns `true`.
+- **Admin product form:** `/api/v1/products`, `PATCH /api/v1/products/{product}`, `DELETE`, `PATCH .../toggle-status` (admin) wired to `admin.products.create` + `admin.products.edit`; `category_id`, `sku`, `product_name`, `brand`, `model`, `product_description`, `condition_grade`, `condition_notes`, `price`, `stock`, `product_status`; no `old_price`, warranty, inspection, or image fields in Admin Phase 1.
+- **Policy wiring incomplete:** `AuthorizesRequests` enabled; order policies called; `ProductController`/`AddressController` don't all `$this->authorize(...)` (rely on `admin` middleware + `authorizeOwner`). **User admin list/show/update `viewAny`, `view`, `update` policy checks added** for Admin Phase 4. `OrderPolicy::viewAny` returns `true`.
 - **`GET /api/v1/me` doesn't `load('role')`:** `role` omitted (`whenLoaded`); `GET /api/v1/auth/me` loads it; `role_id` always present; `User::isAdmin()` uses `role_id`.
-- **`UserController::updateRole`/`updateStatus`:** rely on `admin` middleware only; no `$this->authorize('update',$user)`; `UpdateUserRoleRequest::authorize` any authenticated (route admin); no last-admin protection; admin can set `role_id=1`.
+- **`UserController::updateRole`/`updateStatus`:** **Admin Phase 4 hardening added:** `admin` middleware + `$this->authorize('update',$user)`; real `UpdateUserRoleRequest` + `UpdateUserStatusRequest`; `role_id`; `account_status=active/pending_verification/blocked`; **last admin cannot be disabled/demoted; self-disable/self-demotion rejected; `role_id=1` only assignable by admin; non-admin `role_id=1` escalation rejected; `PATCH /me` cannot alter `role_id`**. **Role CRUD remains optional/unimplemented;** admin-only `GET /roles`, `POST`, `PATCH`, `DELETE` backend routes exist but aren't wired in Admin Phase 4; no shop-setting mixing.
 - **No `MustVerifyEmail`; no password-change / email-re-verification endpoint.** `account_status` separate; `STATUS_PENDING_VERIFICATION` exists; register sets `active`.
 - **`OrderStatusService::transition` no transition matrix:** any status from any status.
 - **Cancellation does not restore stock:** `OrderController::cancel`→`cancelled`; `OrderStatusService` doesn't restore `products.stock` though checkout decremented (also admin `PATCH .../status`→`cancelled`).
@@ -497,7 +504,7 @@ SANCTUM_STATEFUL_DOMAINS=localhost,oldigoldi.test
 - **`OG.onAuthExpired` default `/login?returnTo=<current-page>`.** `safeReturnTo`.
 - **`ConvertEmptyStringsToNull` + `CheckoutRequest nullable`.** 
 - **Checkout insufficient-stock / inactive-product `422`.** Rejection correct; `responseMessage` extracts server `errors` + `message`; checkout + drawer + add-to-cart show error; inline checkout error + toast. **Raw `console.error` logging remains**; no repo-wide error-presentation redesign. `POST /api/v1/cart/items` `422`.
-- **`OrderStatusService` no transition matrix**; order `shipped`/`delivered` require `paid`/`processing` shipment etc.; **can't proceed past checkout to `paid`/`tracking` in UI without live DOKU webhook + cloudflared** (postponed; covered by `Http::fake` + simulated `paid`).
+- **`OrderStatusService` no transition matrix**; order `shipped`/`delivered` require `paid`/`processing` shipment etc.; **can't proceed past checkout to `paid`/`tracking` in UI without live DOKU webhook + cloudflared**. **Full live webhook testing will be done when user explicitly asks it**; currently covered by `Http::fake` + simulated `paid`.
 - **Chat feature:** Not implemented (replaced by contact popup per project requirements).
 
 ### Known issues
@@ -513,7 +520,7 @@ SANCTUM_STATEFUL_DOMAINS=localhost,oldigoldi.test
 - Tests use SQLite in-memory (`phpunit.xml`). MySQL-specific features (MODIFY COLUMN, CHECK constraints, functional indexes) are guarded by driver checks.
 - `phpunit.xml` empties all credential env vars so tests never hit real APIs.
 - Unit tests (PaymentGatewayServiceTest, TrackingServiceTest) explicitly set credentials + use `Http::fake()`.
-- **95 tests, 307 assertions, all passing.**
+- **123 tests, 552 assertions, all passing.**
 
 ---
 

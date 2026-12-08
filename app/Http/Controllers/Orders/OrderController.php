@@ -36,10 +36,41 @@ class OrderController extends Controller
     {
         $orders = Order::query()
             ->with(['items', 'payment', 'shipments', 'customer.role'])
+            ->when($request->filled('status'), fn ($query) => $query->where('order_status', $request->string('status')))
+            ->when($request->filled('order_status'), fn ($query) => $query->where('order_status', $request->string('order_status')))
+            ->when($request->filled('payment_status'), fn ($query) => $query->whereHas('payment', fn ($payment) => $payment->where('payment_status', $request->string('payment_status'))))
+            ->when($request->filled('shipment_status'), fn ($query) => $query->whereHas('shipments', fn ($shipment) => $shipment->where('shipment_status', $request->string('shipment_status'))))
+            ->when($request->filled('search'), function ($query) use ($request) {
+                $search = '%'.$request->string('search').'%';
+                $query->where(function ($query) use ($search) {
+                    $query->where('order_number', 'like', $search)
+                        ->orWhereHas('customer', fn ($customer) => $customer->where('name', 'like', $search)->orWhere('email', 'like', $search))
+                        ->orWhereHas('items', fn ($item) => $item->where('product_name_snapshot', 'like', $search)->orWhere('sku_snapshot', 'like', $search));
+                });
+            })
             ->orderByDesc('created_at')
             ->paginate($request->integer('per_page', 15));
 
         return response()->json(['data' => OrderResource::collection($orders)]);
+    }
+
+    public function adminStats(): JsonResponse
+    {
+        $revenueStatuses = [
+            Order::STATUS_PAID,
+            Order::STATUS_PROCESSING,
+            Order::STATUS_SHIPPED,
+            Order::STATUS_DELIVERED,
+            Order::STATUS_COMPLETED,
+        ];
+
+        return response()->json(['data' => [
+            'total_orders' => Order::query()->count(),
+            'pending_payment' => Order::query()->where('order_status', Order::STATUS_PENDING_PAYMENT)->count(),
+            'processing' => Order::query()->whereIn('order_status', [Order::STATUS_PAID, Order::STATUS_PROCESSING])->count(),
+            'delivered' => Order::query()->whereIn('order_status', [Order::STATUS_DELIVERED, Order::STATUS_COMPLETED])->count(),
+            'revenue' => Order::query()->whereIn('order_status', $revenueStatuses)->sum('total_amount'),
+        ]]);
     }
 
     public function show(Order $order): JsonResponse

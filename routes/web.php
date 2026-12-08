@@ -64,12 +64,15 @@ Route::get('/register', function () {
 
 // WhatsApp penjual.
 Route::get('/whatsapp', function (Request $request) {
-    $number = '6281234567890';
-    $text   = $request->query('text', 'Halo OLDI, saya ingin bertanya.');
+    $number = preg_replace('/\D+/', '', (string) config('services.tracking.origin.contact_phone')) ?? '';
+    if (str_starts_with($number, '0')) {
+        $number = '62'.substr($number, 1);
+    }
 
-    return redirect()->away('https://wa.me/' . $number . '?text=' . rawurlencode($text));
+    $text = $request->query('text', 'Halo OLDI, saya ingin bertanya.');
+
+    return redirect()->away('https://wa.me/'.$number.'?text='.rawurlencode($text));
 })->name('whatsapp');
-
 
 /* B. SUDAH PUNYA AKUN */
 
@@ -136,10 +139,12 @@ Route::get('/checkout', function () {
 Route::prefix('admin')->name('admin.')->middleware(['web', 'admin'])->group(function () {
     Route::view('/', 'admin.dashboard')->name('dashboard');
     Route::view('/produk', 'admin.products.index')->name('products');
-    Route::view('/produk/tambah', 'admin.products.form')->name('products.create');
-    Route::view('/cek-tes', 'admin.inspections')->name('inspections');
+    Route::view('/produk/tambah', 'admin.products.form', ['productId' => null])->name('products.create');
+    Route::get('/produk/{product}/edit', fn (string $product) => view('admin.products.form', ['productId' => $product]))->name('products.edit');
+    Route::view('/kategori', 'admin.categories')->name('categories');
+    Route::view('/users', 'admin.users')->name('users');
     Route::view('/pesanan', 'admin.orders')->name('orders');
-    Route::view('/pengaturan', 'admin.settings')->name('settings');
+    Route::get('/pesanan/{order}', fn (string $order) => view('admin.order-detail', ['order' => $order]))->name('orders.detail');
 });
 // Payment gateway return pages (server-side handoff from sandbox)
 Route::get('/payment/return', function () {

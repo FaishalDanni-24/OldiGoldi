@@ -27,9 +27,10 @@
     }
 
     try {
-        const [meRes, ordersRes] = await Promise.all([
+        const [meRes, ordersRes, statsRes] = await Promise.all([
             window.OG.api.me(),
-            window.OG.api.orders({ per_page: 10 }),
+            window.OG.api.adminOrders({ per_page: 10 }),
+            window.OG.api.adminOrderStats(),
         ]);
 
         if (!meRes.ok || !meRes.data) throw new Error('Gagal memuat profil');
@@ -41,20 +42,20 @@
         }
 
         const orders = (ordersRes.ok && ordersRes.data) ? (ordersRes.data.data || []) : [];
+        const stats = (statsRes.ok && statsRes.data && statsRes.data.data) ? statsRes.data.data : {};
 
-        const totalOrders = orders.length;
-        const pending = orders.filter(o => o.order_status === 'pending_payment').length;
-        const processing = orders.filter(o => o.order_status === 'processing' || o.order_status === 'paid').length;
-        const delivered = orders.filter(o => o.order_status === 'delivered' || o.order_status === 'completed').length;
-
-        const revenue = orders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+        const totalOrders = Number(stats.total_orders ?? orders.length);
+        const pending = Number(stats.pending_payment ?? orders.filter(o => o.order_status === 'pending_payment').length);
+        const processing = Number(stats.processing ?? orders.filter(o => o.order_status === 'processing' || o.order_status === 'paid').length);
+        const delivered = Number(stats.delivered ?? orders.filter(o => o.order_status === 'delivered' || o.order_status === 'completed').length);
+        const revenue = Number(stats.revenue ?? orders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0));
 
         container.innerHTML = `
             <div class="stats">
                 <article class="card stat"><small>Total pesanan</small><strong>${totalOrders}</strong><span>Semua status</span></article>
                 <article class="card stat"><small>Menunggu pembayaran</small><strong>${pending}</strong><span>Perlu ditindaklanjuti</span></article>
                 <article class="card stat"><small>Diproses / Dikirim</small><strong>${processing}</strong><span>Sedang diproses</span></article>
-                <article class="card stat"><small>Pendapatan</small><strong>${window.OG.api.formatRp ? window.OG.api.formatRp(revenue) : 'Rp ' + revenue}</strong><span>Dari pesanan Anda</span></article>
+                <article class="card stat"><small>Pendapatan</small><strong>${window.OG.api.formatRp ? window.OG.api.formatRp(revenue) : 'Rp ' + revenue}</strong><span>Paid / processing / shipped / delivered / completed</span></article>
             </div>
 
             <div class="split">
