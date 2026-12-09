@@ -69,6 +69,13 @@ class AdminSettingsInspectionsRemovalTest extends TestCase
         $this->assertStringNotContainsString('6281234567890', (string) $location);
     }
 
+    public function test_admin_selects_have_explicit_readable_option_colors(): void
+    {
+        $css = file_get_contents(public_path('css/admin.css'));
+        $this->assertStringContainsString('.admin select { background-color: var(--panel2); color: var(--text); }', $css);
+        $this->assertStringContainsString('.admin select option { background-color: var(--panel); color: var(--text); }', $css);
+    }
+
     public function test_removed_placeholder_source_is_not_present(): void
     {
         $adminDirectory = resource_path('views/admin');

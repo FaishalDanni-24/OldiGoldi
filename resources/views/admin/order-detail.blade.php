@@ -20,7 +20,7 @@
 
     const orderStatuses = {
         pending_payment: 'Menunggu pembayaran', paid: 'Dibayar', processing: 'Diproses', shipped: 'Dikirim',
-        delivered: 'Selesai', completed: 'Selesai', cancelled: 'Dibatalkan', refunded: 'Dikembalikan',
+        delivered: 'Pesanan tiba', completed: 'Selesai', cancelled: 'Dibatalkan', refunded: 'Dikembalikan',
     };
     const paymentStatuses = { pending: 'Menunggu', paid: 'Dibayar', failed: 'Gagal', expired: 'Kedaluwarsa', cancelled: 'Dibatalkan', refunded: 'Dikembalikan' };
     const shipmentStatuses = {

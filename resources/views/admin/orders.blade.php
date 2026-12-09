@@ -27,7 +27,7 @@
         paid: 'Dibayar',
         processing: 'Diproses',
         shipped: 'Dikirim',
-        delivered: 'Selesai',
+        delivered: 'Pesanan tiba',
         completed: 'Selesai',
         cancelled: 'Dibatalkan',
         refunded: 'Dikembalikan',

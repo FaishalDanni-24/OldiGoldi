@@ -147,6 +147,10 @@ class AdminOrdersTest extends TestCase
         $response->assertSee('id="admin-payment-status"', false);
         $response->assertSee('id="admin-shipment-status"', false);
         $response->assertSee('id="admin-order-pagination"', false);
+        $rendered = $response->getContent();
+        $this->assertStringContainsString("delivered: 'Pesanan tiba'", $rendered);
+        $this->assertStringContainsString("completed: 'Selesai'", $rendered);
+        $this->assertStringNotContainsString("delivered: 'Selesai'", $rendered);
     }
 
     public function test_admin_order_detail_renders_customer_items_payment_shipment_status_and_shipment_form(): void
