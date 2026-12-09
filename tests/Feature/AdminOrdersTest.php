@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Orders\Order;
+use App\Models\Orders\OrderItem;
+use App\Models\Payments\Payment;
+use App\Models\Shipments\Shipment;
 use App\Models\Users\User;
 use Database\Seeders\RoleSeeder;
 use Tests\TestCase;
@@ -77,6 +80,96 @@ class AdminOrdersTest extends TestCase
         $response->assertStatus(200);
         $this->assertCount(1, $response->json('data'));
         $this->assertSame($customerA->user_id, $response->json('data.0.customer_id'));
+    }
+
+    public function test_admin_orders_filters_search_payment_shipment_and_status(): void
+    {
+        $this->seedRoles();
+        $admin = $this->admin();
+        $customer = $this->customer();
+        $customer->update(['name' => 'Search Customer']);
+
+        $matching = Order::factory()->create([
+            'customer_id' => $customer->user_id,
+            'order_number' => 'OG-SEARCH-001',
+            'order_status' => 'processing',
+        ]);
+        Payment::factory()->create(['order_id' => $matching->order_id, 'payment_status' => 'paid']);
+        Shipment::factory()->create(['order_id' => $matching->order_id, 'shipment_status' => 'in_transit']);
+        OrderItem::factory()->create(['order_id' => $matching->order_id, 'product_name_snapshot' => 'Laptop Admin']);
+
+        $other = Order::factory()->create(['customer_id' => $customer->user_id, 'order_status' => 'pending_payment', 'order_number' => 'OG-OTHER-001']);
+        Payment::factory()->create(['order_id' => $other->order_id, 'payment_status' => 'pending']);
+
+        $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/orders?search=Laptop+Admin')
+            ->assertStatus(200)->assertJsonCount(1, 'data')->assertJsonPath('data.0.order_id', $matching->order_id);
+        $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/orders?search=Search+Customer')
+            ->assertStatus(200)->assertJsonFragment(['order_id' => $matching->order_id]);
+        $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/orders?order_status=processing&payment_status=paid&shipment_status=in_transit')
+            ->assertStatus(200)->assertJsonCount(1, 'data')->assertJsonPath('data.0.order_id', $matching->order_id);
+        $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/orders?status=pending_payment&payment_status=pending')
+            ->assertStatus(200)->assertJsonCount(1, 'data')->assertJsonPath('data.0.order_id', $other->order_id);
+    }
+
+    public function test_admin_order_stats_are_accurate_and_define_revenue(): void
+    {
+        $this->seedRoles();
+        $admin = $this->admin();
+        $customer = $this->customer();
+
+        Order::factory()->create(['customer_id' => $customer->user_id, 'order_status' => 'pending_payment', 'total_amount' => 10000]);
+        Order::factory()->create(['customer_id' => $customer->user_id, 'order_status' => 'paid', 'total_amount' => 100000]);
+        Order::factory()->create(['customer_id' => $customer->user_id, 'order_status' => 'processing', 'total_amount' => 200000]);
+        Order::factory()->create(['customer_id' => $customer->user_id, 'order_status' => 'shipped', 'total_amount' => 300000]);
+        Order::factory()->create(['customer_id' => $customer->user_id, 'order_status' => 'delivered', 'total_amount' => 400000]);
+        Order::factory()->create(['customer_id' => $customer->user_id, 'order_status' => 'completed', 'total_amount' => 500000]);
+        Order::factory()->create(['customer_id' => $customer->user_id, 'order_status' => 'cancelled', 'total_amount' => 600000]);
+        Order::factory()->create(['customer_id' => $customer->user_id, 'order_status' => 'refunded', 'total_amount' => 700000]);
+
+        $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/orders/stats')
+            ->assertStatus(200)
+            ->assertJsonPath('data.total_orders', 8)
+            ->assertJsonPath('data.pending_payment', 1)
+            ->assertJsonPath('data.processing', 2)
+            ->assertJsonPath('data.delivered', 2)
+            ->assertJsonPath('data.revenue', 1500000);
+    }
+
+    public function test_admin_order_listing_filters_render(): void
+    {
+        $this->seedRoles();
+        $admin = $this->admin();
+
+        $response = $this->actingAs($admin, 'web')->get(route('admin.orders'));
+        $response->assertStatus(200);
+        $response->assertSee('id="admin-order-search"', false);
+        $response->assertSee('id="admin-order-status"', false);
+        $response->assertSee('id="admin-payment-status"', false);
+        $response->assertSee('id="admin-shipment-status"', false);
+        $response->assertSee('id="admin-order-pagination"', false);
+        $rendered = $response->getContent();
+        $this->assertStringContainsString("delivered: 'Pesanan tiba'", $rendered);
+        $this->assertStringContainsString("completed: 'Selesai'", $rendered);
+        $this->assertStringNotContainsString("delivered: 'Selesai'", $rendered);
+    }
+
+    public function test_admin_order_detail_renders_customer_items_payment_shipment_status_and_shipment_form(): void
+    {
+        $this->seedRoles();
+        $admin = $this->admin();
+        $order = Order::factory()->create(['order_status' => 'paid', 'customer_note' => 'Bungkus rapi.']);
+        OrderItem::factory()->create(['order_id' => $order->order_id, 'product_name_snapshot' => 'Laptop Admin']);
+        Payment::factory()->create(['order_id' => $order->order_id, 'payment_status' => 'paid']);
+        Shipment::factory()->create(['order_id' => $order->order_id, 'shipment_status' => 'label_created']);
+
+        $response = $this->actingAs($admin, 'web')->get(route('admin.orders.detail', $order));
+        $response->assertStatus(200);
+        $response->assertSee('id="admin-order-detail"', false);
+        $response->assertSee('id="admin-order-status-form"', false);
+        $response->assertSee('id="create-shipment-form"', false); // order_status paid can create another only if no existing shipment; rendered source still checks runtime
+        $response->assertSee('.sync-shipment', false);
+        $response->assertSee('.cancel-shipment', false);
+        $response->assertSee('product_name_snapshot', false);
     }
 
     public function test_admin_orders_returns_403_for_customer(): void

@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -40,6 +41,10 @@ Route::get('/explore', function () {
     return view('explore');
 })->name('explore');
 
+Route::get('/about', function () {
+    return view('about');
+})->name('about');
+
 // /detail tanpa id dialihkan ke daftar produk
 Route::get('/detail', function () {
     return redirect()->route('explore');
@@ -59,16 +64,19 @@ Route::get('/register', function () {
 
 // WhatsApp penjual.
 Route::get('/whatsapp', function (Request $request) {
-    $number = '6281234567890';
-    $text   = $request->query('text', 'Halo OLDI, saya ingin bertanya.');
+    $number = preg_replace('/\D+/', '', (string) config('services.tracking.origin.contact_phone')) ?? '';
+    if (str_starts_with($number, '0')) {
+        $number = '62'.substr($number, 1);
+    }
 
-    return redirect()->away('https://wa.me/' . $number . '?text=' . rawurlencode($text));
+    $text = $request->query('text', 'Halo OLDI, saya ingin bertanya.');
+
+    return redirect()->away('https://wa.me/'.$number.'?text='.rawurlencode($text));
 })->name('whatsapp');
-
 
 /* B. SUDAH PUNYA AKUN */
 
-// [DEMO] Kembali ke halaman asal (dari /login atau /register: ke beranda).
+// Kembali ke halaman asal dan buka bagian akun/cart yang diminta.
 $kembaliKe = function (Request $request, array $params = []) {
     $back = url()->previous(route('home'));
 
@@ -86,21 +94,17 @@ $kembaliKe = function (Request $request, array $params = []) {
 
 Route::prefix('akun')->name('akun.')->group(function () use ($kembaliKe) {
 
-    // [DEMO] ketika tampilan dh punya akun.
     Route::get('/', function (Request $request) use ($kembaliKe) {
-        session(['demo.profil' => true]);
         return $kembaliKe($request);
     })->name('profil');
 
     // (layout) Menu profil terbuka
     Route::get('/menu', function (Request $request) use ($kembaliKe) {
-        session(['demo.profil' => true]);
         return $kembaliKe($request, ['menu' => 1]);
     })->name('menu');
 
     // (layout) Jendela Settings
     Route::get('/settings', function (Request $request) use ($kembaliKe) {
-        session(['demo.profil' => true]);
         return $kembaliKe($request, ['settings' => 1]);
     })->name('settings');
 
@@ -117,10 +121,12 @@ Route::prefix('akun')->name('akun.')->group(function () use ($kembaliKe) {
         return view('tracking-detail');
     })->name('tracking.detail');
 
-    // [DEMO] Keluar: mematikan tampilan sudah login. Ganti dengan logout sungguhan.
-    Route::get('/logout', function (Request $request) use ($kembaliKe) {
-        session()->forget('demo.profil');
-        return $kembaliKe($request);
+    Route::get('/logout', function (Request $request) {
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect(route('home'));
     })->name('logout');
 });
 
@@ -129,15 +135,16 @@ Route::get('/checkout', function () {
     return view('checkout');
 })->name('akun.checkout');
 
-
-//  Admin 
+//  Admin
 Route::prefix('admin')->name('admin.')->middleware(['web', 'admin'])->group(function () {
     Route::view('/', 'admin.dashboard')->name('dashboard');
     Route::view('/produk', 'admin.products.index')->name('products');
-    Route::view('/produk/tambah', 'admin.products.form')->name('products.create');
-    Route::view('/cek-tes', 'admin.inspections')->name('inspections');
+    Route::view('/produk/tambah', 'admin.products.form', ['productId' => null])->name('products.create');
+    Route::get('/produk/{product}/edit', fn (string $product) => view('admin.products.form', ['productId' => $product]))->name('products.edit');
+    Route::view('/kategori', 'admin.categories')->name('categories');
+    Route::view('/users', 'admin.users')->name('users');
     Route::view('/pesanan', 'admin.orders')->name('orders');
-    Route::view('/pengaturan', 'admin.settings')->name('settings');
+    Route::get('/pesanan/{order}', fn (string $order) => view('admin.order-detail', ['order' => $order]))->name('orders.detail');
 });
 // Payment gateway return pages (server-side handoff from sandbox)
 Route::get('/payment/return', function () {

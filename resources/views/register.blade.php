@@ -72,7 +72,10 @@ document.getElementById('register-form').addEventListener('submit', async functi
 
         if (res.ok) {
             localStorage.setItem('oldigoldi_token', res.data.token);
-            window.location.href = '/';
+            const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+            window.location.href = window.OG.safeReturnTo
+                ? window.OG.safeReturnTo(returnTo, '/')
+                : '/';
         } else {
             errorEl.textContent = res.data?.message || 'Pendaftaran gagal';
             errorEl.style.display = 'block';

@@ -57,6 +57,7 @@ Route::prefix('v1')->group(function () {
             Route::patch('admin/users/{user}/role', [UserController::class, 'updateRole']);
 
             // Admin orders
+            Route::get('admin/orders/stats', [OrderController::class, 'adminStats']);
             Route::get('admin/orders', [OrderController::class, 'adminIndex']);
 
             // Roles (admin)

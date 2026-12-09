@@ -23,18 +23,25 @@
 
 @push('scripts')
 <script>
-// Checkout page — fetch cart + addresses from API, handle checkout + payment
+// Checkout — real cart + reusable addresses; server recalculates all totals.
 (async function () {
     const container = document.getElementById('checkout-container');
 
+    function getToken() {
+        return localStorage.getItem('oldigoldi_token');
+    }
+
+    function readCustomerNote() {
+        try { return sessionStorage.getItem('oldigoldi_customer_note') || ''; } catch (e) { return ''; }
+    }
+
     // Require authentication
-    const token = localStorage.getItem('oldigoldi_token');
-    if (!token) {
+    if (!getToken()) {
         container.innerHTML = `
             <div class="co-card">
                 <div class="co-card-head"><h2>Login diperlukan</h2></div>
                 <p>Anda harus login untuk melanjutkan checkout.</p>
-                <a href="/login" class="co-pay">Masuk</a>
+                <a href="/login?returnTo=/checkout" class="co-pay">Masuk</a>
             </div>
         `;
         return;
@@ -43,16 +50,40 @@
     let cart = null;
     let addresses = [];
     let selectedAddressId = null;
+    let isRendered = false;
 
     function formatRp(n) {
         if (n == null) return 'Rp 0';
         return 'Rp ' + Number(n).toLocaleString('id-ID');
     }
 
+    function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function (character) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[character];
+        });
+    }
+
+    function responseMessage(response, fallback) {
+        if (window.OG.responseMessage) return window.OG.responseMessage(response, fallback);
+        return (response && response.data && response.data.message) || fallback;
+    }
+
+    function productImage(product) {
+        const images = Array.isArray(product.images) ? product.images : [];
+        const primary = images.find(img => img.is_primary) || images[0] || product.primary_image;
+        return primary ? primary.image_url : '';
+    }
+
+    function addressId(address) {
+        return Number(address.address_id);
+    }
+
     async function loadData() {
+        if (!isRendered) container.innerHTML = '<p>Memuat checkout...</p>';
+
         try {
             const [cartRes, addrRes] = await Promise.all([
-                window.OG.api.cart(),
+                window.OG.api.cart({ ignoreUnauthorized: true }),
                 window.OG.api.addresses(),
             ]);
 
@@ -61,9 +92,12 @@
 
             if (addrRes.ok && addrRes.data) {
                 addresses = addrRes.data.data || [];
+            } else {
+                addresses = [];
             }
 
             if (!cart || !cart.items || cart.items.length === 0) {
+                isRendered = false;
                 container.innerHTML = `
                     <div class="co-card">
                         <div class="co-card-head"><h2>Keranjang kosong</h2></div>
@@ -82,25 +116,81 @@
 
     function renderCheckout() {
         const items = cart.items || [];
-        const subtotal = items.reduce((sum, it) => sum + (Number(it.product.price || 0) * it.quantity), 0);
-        const fees = [
-            { label: 'Ongkos pengiriman', amount: 0 },
-            { label: 'Inspeksi 30+ titik', amount: 49000 },
-            { label: 'Perbaikan & rekondisi barang bekas', amount: 85000 },
-            { label: 'Proteksi kemasan', amount: 19000 },
-        ];
-        const feeTotal = fees.reduce((sum, f) => sum + f.amount, 0);
-        const grandTotal = subtotal + feeTotal;
-        const units = items.reduce((sum, it) => sum + it.quantity, 0);
-
-        const addressOptions = addresses.map(function (a) {
-            return '<option value="' + a.address_id + '">' +
-                (a.address_label ? a.address_label + ' - ' : '') +
-                a.recipient_name + ', ' + a.address_line + ', ' + a.city + '</option>';
-        }).join('');
+        const subtotal = items.reduce((sum, it) => sum + (Number(it.product?.price || 0) * Number(it.quantity || 0)), 0);
+        const shippingCost = 0;
+        const discountAmount = 0;
+        const grandTotal = Math.max(0, subtotal + shippingCost - discountAmount);
+        const units = items.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
 
         const hasAddress = addresses.length > 0;
-        selectedAddressId = hasAddress ? addresses[0].address_id : null;
+        if (hasAddress) {
+            const ids = addresses.map(addressId);
+            if (!ids.includes(Number(selectedAddressId))) {
+                const defaultAddress = addresses.find(a => a.is_default) || addresses[0];
+                selectedAddressId = addressId(defaultAddress);
+            }
+        } else {
+            selectedAddressId = null;
+        }
+
+        const addressOptions = addresses.map(function (a) {
+            const selected = Number(selectedAddressId) === addressId(a) ? ' selected' : '';
+            return '<option value="' + escapeHtml(a.address_id) + '"' + selected + '>' +
+                escapeHtml((a.address_label ? a.address_label + ' - ' : '') + a.recipient_name + ', ' + a.address_line + ', ' + a.city) +
+                '</option>';
+        }).join('');
+
+        const itemMarkup = items.map(function (it) {
+            const p = it.product || {};
+            const imageUrl = productImage(p);
+            const quantity = Number(it.quantity || 1);
+            const price = Number(p.price || 0);
+            const itemId = String(it.cart_item_id);
+            const stock = Number(p.stock || 0);
+            const category = p.category ? p.category.category_name : 'Elektronik';
+
+            return `
+                <div class="co-item" data-cart-item-id="${escapeHtml(itemId)}">
+                    <div class="co-thumb">
+                        ${imageUrl ? '<img src="' + escapeHtml(imageUrl) + '" alt="' + escapeHtml(p.product_name || '') + '" style="width:100%;height:100%;object-fit:cover;">' :
+                         '<svg viewBox="0 0 24 24" width="30" height="30"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>'}
+                    </div>
+                    <div class="co-item-info">
+                        <small>${escapeHtml(category)}</small>
+                        <h3>${escapeHtml(p.product_name || 'Produk')}</h3>
+                        <p>${formatRp(price)}</p>
+                        <div class="qty checkout-qty">
+                            <button type="button" class="checkout-qty-minus" aria-label="Kurangi jumlah ${escapeHtml(p.product_name || '')}" ${quantity <= 1 ? 'disabled' : ''}>−</button>
+                            <span class="checkout-quantity">${quantity}</span>
+                            <button type="button" class="checkout-qty-plus" aria-label="Tambah jumlah ${escapeHtml(p.product_name || '')}" ${stock && quantity >= stock ? 'disabled' : ''}>+</button>
+                            <button type="button" class="checkout-remove" aria-label="Hapus ${escapeHtml(p.product_name || '')}">
+                                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <strong class="co-item-price">${formatRp(price * quantity)}</strong>
+                </div>`;
+        }).join('');
+
+        const addressForm = `
+            <details class="co-address-form" id="checkout-address-details" ${hasAddress ? '' : 'open'}>
+                <summary>Tambah alamat baru</summary>
+                <form id="checkout-address-form">
+                    <div class="set-grid">
+                        <div class="auth-field full"><label for="checkout-address-label">Label alamat</label><input id="checkout-address-label" name="address_label" type="text" maxlength="50" placeholder="Rumah / Kantor"></div>
+                        <div class="auth-field"><label for="checkout-recipient-name">Nama penerima <span aria-hidden="true">*</span></label><input id="checkout-recipient-name" name="recipient_name" type="text" maxlength="120" required></div>
+                        <div class="auth-field"><label for="checkout-recipient-phone">Nomor telepon <span aria-hidden="true">*</span></label><input id="checkout-recipient-phone" name="recipient_phone" type="tel" maxlength="30" required></div>
+                        <div class="auth-field full"><label for="checkout-address-line">Baris alamat <span aria-hidden="true">*</span></label><input id="checkout-address-line" name="address_line" type="text" maxlength="500" required></div>
+                        <div class="auth-field"><label for="checkout-district">Kecamatan</label><input id="checkout-district" name="district" type="text" maxlength="100"></div>
+                        <div class="auth-field"><label for="checkout-city">Kota <span aria-hidden="true">*</span></label><input id="checkout-city" name="city" type="text" maxlength="100" required></div>
+                        <div class="auth-field"><label for="checkout-province">Provinsi</label><input id="checkout-province" name="province" type="text" maxlength="100"></div>
+                        <div class="auth-field"><label for="checkout-postal-code">Kode pos</label><input id="checkout-postal-code" name="postal_code" type="text" inputmode="numeric" maxlength="15"></div>
+                        <label class="auth-field full"><input id="checkout-address-default" name="is_default" type="checkbox" value="1" ${hasAddress ? '' : 'checked'}> Jadikan alamat utama</label>
+                    </div>
+                    <p class="co-warn" id="checkout-address-error" style="display:none;"></p>
+                    <button type="submit" class="co-pay" id="checkout-address-submit">Simpan alamat</button>
+                </form>
+            </details>`;
 
         container.innerHTML = `
             <div class="co-main">
@@ -109,25 +199,7 @@
                         <h2 class="co-title">Pesanan Pilihan</h2>
                         <span class="co-tag">OLDI Checked</span>
                     </div>
-                    ${items.map(function (it) {
-                        const p = it.product || {};
-                        const img = (p.images && p.images.find(i => i.is_primary)) || p.primary_image;
-                        const imageUrl = img ? img.image_url : '';
-                        const price = Number(p.price || 0);
-                        return `
-                        <div class="co-item">
-                            <div class="co-thumb">
-                                ${imageUrl ? '<img src="' + imageUrl + '" alt="' + p.product_name + '" style="width:100%;height:100%;object-fit:cover;">' :
-                                 '<svg viewBox="0 0 24 24" width="30" height="30"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>'}
-                            </div>
-                            <div class="co-item-info">
-                                <small>${p.category ? p.category.category_name : 'Elektronik'}</small>
-                                <h3>${p.product_name}</h3>
-                                <p>${it.quantity} unit × ${formatRp(price)}</p>
-                            </div>
-                            <strong class="co-item-price">${formatRp(price * it.quantity)}</strong>
-                        </div>`;
-                    }).join('')}
+                    ${itemMarkup}
                 </section>
 
                 <section class="co-card co-ship">
@@ -142,26 +214,14 @@
                     </div>
                     ${hasAddress
                         ? '<select id="checkout-address" class="co-address-select">' + addressOptions + '</select>'
-                        : '<p class="co-note">Belum ada alamat pengiriman. Silakan tambah alamat di <a href="/login">Profile Settings</a>.</p>'
+                        : '<p class="co-note">Belum ada alamat pengiriman. Tambahkan alamat baru di bawah.</p>'
                     }
+                    ${addressForm}
                 </section>
 
                 <section class="co-card co-method">
                     <div class="co-method-head"><h2>Metode pembayaran</h2></div>
-                    <div class="co-options">
-                        <div class="co-option active" data-method="virtual_account">
-                            <span class="co-radio"></span>
-                            <div><strong>Virtual account</strong><small>BCA, Mandiri, BNI, BRI</small></div>
-                        </div>
-                        <div class="co-option" data-method="ewallet">
-                            <span class="co-radio"></span>
-                            <div><strong>E-wallet</strong><small>GoPay, OVO, DANA, ShopeePay</small></div>
-                        </div>
-                        <div class="co-option" data-method="card">
-                            <span class="co-radio"></span>
-                            <div><strong>Kartu debit / kredit</strong><small>Visa dan Mastercard</small></div>
-                        </div>
-                    </div>
+                    <p class="co-note">Pembayaran diproses melalui DOKU. Pilih metode pembayaran di halaman pembayaran.</p>
                 </section>
             </div>
 
@@ -169,33 +229,24 @@
                 <div class="co-total-top">
                     <p class="co-eyebrow">Total pembayaran</p>
                     <p class="co-amount" id="checkout-total">${formatRp(grandTotal)}</p>
-                    <p class="co-sub">Sudah termasuk seluruh layanan OLDI</p>
+                    <p class="co-sub">Total ditagih sesuai rincian di samping</p>
                 </div>
 
                 <div class="co-summary-body">
                     <h3>Rincian biaya</h3>
                     <div class="co-rows">
                         <div class="co-row"><span>Harga barang (${units} unit)</span><strong>${formatRp(subtotal)}</strong></div>
-                        ${fees.map(function (f) {
-                            return '<div class="co-row"><span>' + f.label + '</span><strong>' + (f.amount > 0 ? formatRp(f.amount) : 'Gratis') + '</strong></div>';
-                        }).join('')}
-                    </div>
-
-                    <div class="co-extra">
-                        <h4>Rincian tambahan</h4>
-                        <p class="co-extra-label">Garansi</p>
-                        <div class="co-warranty">
-                            <span class="co-wopt active">90 hari</span>
-                            <span class="co-wopt">60 hari</span>
-                            <span class="co-wopt">30 hari</span>
-                            <span class="co-wopt">Tanpa garansi</span>
-                        </div>
+                        <div class="co-row"><span>Ongkos pengiriman</span><strong>Gratis</strong></div>
+                        <div class="co-row"><span>Diskon</span><strong>${formatRp(discountAmount)}</strong></div>
+                        <div class="co-row"><span>Subtotal</span><strong>${formatRp(subtotal)}</strong></div>
                     </div>
 
                     <div class="co-total-row">
                         <span>Total</span>
                         <strong>${formatRp(grandTotal)}</strong>
                     </div>
+
+                    <p class="co-warn" id="checkout-error" style="display:none;"></p>
 
                     <button type="button" class="co-pay" id="checkout-pay-btn" ${!hasAddress ? 'disabled' : ''}>
                         Bayar ${formatRp(grandTotal)}
@@ -206,6 +257,96 @@
             </aside>
         `;
 
+        isRendered = true;
+        wireCheckout(grandTotal);
+    }
+
+    function findCartItem(itemId) {
+        return (cart.items || []).find(it => String(it.cart_item_id) === String(itemId));
+    }
+
+    async function updateCheckoutQuantity(itemId, quantity) {
+        const error = document.getElementById('checkout-error');
+        if (error) error.style.display = 'none';
+
+        try {
+            if (quantity < 1) return await removeCheckoutItem(itemId);
+            const response = await window.OG.api.updateCartItem(itemId, quantity);
+            if (!response.ok) {
+                showCheckoutError(responseMessage(response, 'Gagal memperbarui jumlah'));
+                return;
+            }
+            await refreshCartAndCheckout();
+        } catch (e) {
+            showCheckoutError('Gagal memperbarui jumlah');
+        }
+    }
+
+    async function removeCheckoutItem(itemId) {
+        const error = document.getElementById('checkout-error');
+        if (error) error.style.display = 'none';
+
+        try {
+            const response = await window.OG.api.removeCartItem(itemId);
+            if (!response.ok) {
+                showCheckoutError(responseMessage(response, 'Gagal menghapus produk'));
+                return;
+            }
+            await refreshCartAndCheckout();
+        } catch (e) {
+            showCheckoutError('Gagal menghapus produk');
+        }
+    }
+
+    async function refreshCartAndCheckout() {
+        if (window.OG.refreshCart) {
+            await window.OG.refreshCart(); // dispatches cart:updated → loadData
+        } else {
+            await loadData();
+        }
+    }
+
+    function showCheckoutError(message) {
+        const error = document.getElementById('checkout-error');
+        if (error) {
+            error.textContent = message;
+            error.style.display = 'block';
+        }
+        if (window.OG.dom && window.OG.dom.toast) window.OG.dom.toast(message, 'error');
+    }
+
+    async function createCheckoutAddress(form) {
+        const addressError = document.getElementById('checkout-address-error');
+        const submitBtn = document.getElementById('checkout-address-submit');
+        if (addressError) addressError.style.display = 'none';
+        if (submitBtn) submitBtn.disabled = true;
+
+        const formData = new FormData(form);
+        const payload = Object.fromEntries(formData.entries());
+        payload.is_default = formData.get('is_default') === '1' || formData.get('is_default') === 'true' || formData.get('is_default') === 'on';
+        Object.keys(payload).forEach(function (key) {
+            if (payload[key] === '' && key !== 'is_default') payload[key] = null;
+        });
+
+        try {
+            const createdRes = await window.OG.api.createAddress(payload);
+            if (!createdRes.ok) throw new Error(responseMessage(createdRes, 'Gagal menyimpan alamat'));
+
+            const created = createdRes.data && createdRes.data.data;
+            const addrRes = await window.OG.api.addresses();
+            addresses = addrRes.ok && addrRes.data ? (addrRes.data.data || []) : addresses;
+            if (created && created.address_id) selectedAddressId = Number(created.address_id);
+            renderCheckout();
+        } catch (e) {
+            if (addressError) {
+                addressError.textContent = e.message || 'Gagal menyimpan alamat';
+                addressError.style.display = 'block';
+            }
+            if (submitBtn) submitBtn.disabled = false;
+        }
+    }
+
+    function wireCheckout(grandTotal) {
         // Wire address selection
         const addressSelect = document.getElementById('checkout-address');
         if (addressSelect) {
@@ -214,71 +355,98 @@
             });
         }
 
-        // Wire payment method selection
-        document.querySelectorAll('.co-option').forEach(function (opt) {
-            opt.addEventListener('click', function () {
-                document.querySelectorAll('.co-option').forEach(o => o.classList.remove('active'));
-                opt.classList.add('active');
+        // Real cart quantity + remove controls
+        document.querySelectorAll('.checkout-qty-minus').forEach(function (button) {
+            button.addEventListener('click', function () {
+                const row = button.closest('[data-cart-item-id]');
+                const item = findCartItem(row && row.getAttribute('data-cart-item-id'));
+                if (item) updateCheckoutQuantity(item.cart_item_id, Number(item.quantity || 1) - 1);
+            });
+        });
+        document.querySelectorAll('.checkout-qty-plus').forEach(function (button) {
+            button.addEventListener('click', function () {
+                const row = button.closest('[data-cart-item-id]');
+                const item = findCartItem(row && row.getAttribute('data-cart-item-id'));
+                if (item) updateCheckoutQuantity(item.cart_item_id, Number(item.quantity || 1) + 1);
+            });
+        });
+        document.querySelectorAll('.checkout-remove').forEach(function (button) {
+            button.addEventListener('click', function () {
+                const row = button.closest('[data-cart-item-id]');
+                if (row) removeCheckoutItem(row.getAttribute('data-cart-item-id'));
             });
         });
 
+        // Reusable address creation (saved to POST /api/v1/addresses)
+        const checkoutAddressForm = document.getElementById('checkout-address-form');
+        if (checkoutAddressForm) {
+            checkoutAddressForm.addEventListener('submit', async function (event) {
+                event.preventDefault();
+                await createCheckoutAddress(checkoutAddressForm);
+            });
+        }
+
         // Wire checkout button
         const payBtn = document.getElementById('checkout-pay-btn');
-        if (payBtn && hasAddress) {
+        if (payBtn) {
+            const savedPayButtonHtml = payBtn.innerHTML;
             payBtn.addEventListener('click', async function () {
                 if (!selectedAddressId) {
-                    window.OG.dom.toast('Pilih alamat pengiriman terlebih dahulu', 'error');
+                    showCheckoutError('Pilih alamat pengiriman terlebih dahulu');
                     return;
                 }
 
                 payBtn.disabled = true;
                 payBtn.textContent = 'Memproses...';
+                const checkoutError = document.getElementById('checkout-error');
+                if (checkoutError) checkoutError.style.display = 'none';
 
                 try {
                     // 1. Checkout → create order
                     const checkoutRes = await window.OG.api.checkout({
                         address_id: selectedAddressId,
-                        shipping_cost: 0,
-                        discount_amount: 0,
-                        recipient_name: '',
-                        recipient_phone: '',
-                        shipping_address_line: '',
-                        shipping_city: '',
-                        shipping_province: '',
-                        customer_note: '',
+                        customer_note: readCustomerNote(),
                     });
 
                     if (!checkoutRes.ok) {
-                        throw new Error(checkoutRes.data?.message || 'Checkout gagal');
+                        throw new Error(responseMessage(checkoutRes, 'Checkout gagal'));
                     }
 
                     const order = checkoutRes.data.data;
                     const orderId = order.order_id;
+                    try { sessionStorage.removeItem('oldigoldi_customer_note'); } catch (e) { /* ignore */ }
 
                     // 2. Create payment (DOKU)
                     const payRes = await window.OG.api.createPayment(orderId, 'doku');
                     if (!payRes.ok) {
-                        throw new Error(payRes.data?.message || 'Pembuatan pembayaran gagal');
+                        throw new Error(responseMessage(payRes, 'Pembuatan pembayaran gagal'));
                     }
 
                     const payment = payRes.data.data;
                     if (payment.payment_url) {
                         window.location.href = payment.payment_url;
                     } else {
-                        window.OG.dom.toast('Pesanan dibuat. Silakan selesaikan pembayaran.', 'success');
+                        if (window.OG.dom && window.OG.dom.toast) {
+                            window.OG.dom.toast('Pesanan dibuat. Silakan selesaikan pembayaran.', 'success');
+                        }
                         window.location.href = '/';
                     }
                 } catch (e) {
                     console.error('Checkout error:', e);
-                    window.OG.dom.toast(e.message || 'Gagal memproses checkout', 'error');
+                    showCheckoutError(e.message || 'Gagal memproses checkout');
                     payBtn.disabled = false;
-                    payBtn.textContent = 'Bayar ' + formatRp(grandTotal);
+                    payBtn.innerHTML = savedPayButtonHtml;
                 }
             });
         }
     }
 
-    loadData();
+    // Shared drawer/cart mutations refresh this checkout cart too.
+    window.addEventListener('cart:updated', function () {
+        if (document.getElementById('checkout-pay-btn') || isRendered) loadData();
+    });
+
+    await loadData();
 })();
 </script>
 @endpush

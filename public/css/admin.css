@@ -13,6 +13,9 @@ body.admin { margin: 0; background: var(--bg); color: var(--text); font-family: 
 .admin svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .admin :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .admin button, .admin input, .admin select, .admin textarea { font: inherit; color: inherit; }
+.admin select { background-color: var(--panel2); color: var(--text); }
+.admin select option { background-color: var(--panel); color: var(--text); }
+.admin select option:checked { background-color: var(--blue-d); color: #fff; }
 
 /* Kerangka: sidebar kiri */
 .shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
@@ -104,7 +107,6 @@ tbody tr:hover { background: rgba(255, 255, 255, .03); }
 .field input:hover, .field select:hover, .field textarea:hover { border-color: rgba(59, 130, 246, .5); }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(59, 130, 246, .2); }
 .field textarea { min-height: 110px; resize: vertical; }
-.field select option { background: var(--panel2); }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; }
 .switch-row + .switch-row { border-top: 1px solid var(--line); }
 .switch-row strong { display: block; font-size: 14px; }

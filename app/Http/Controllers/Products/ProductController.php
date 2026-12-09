@@ -15,7 +15,7 @@ class ProductController extends Controller
     public function index(Request $request): JsonResponse
     {
         $products = Product::query()
-            ->with(['category', 'primaryImage'])
+            ->with(['category', 'primaryImage', 'images'])
             ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')))
             ->when($request->filled('condition_grade'), fn ($q) => $q->where('condition_grade', $request->string('condition_grade')))
             ->when($request->filled('product_status'), fn ($q) => $q->where('product_status', $request->string('product_status')))
