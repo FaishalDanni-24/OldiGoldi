@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Orders\Order;
 use App\Models\Orders\OrderItem;
 use App\Models\Payments\Payment;
+use App\Models\Products\Product;
 use App\Models\Shipments\Shipment;
 use App\Models\Users\User;
 use Database\Seeders\RoleSeeder;
@@ -133,6 +134,29 @@ class AdminOrdersTest extends TestCase
             ->assertJsonPath('data.processing', 2)
             ->assertJsonPath('data.delivered', 2)
             ->assertJsonPath('data.revenue', 1500000);
+    }
+
+    public function test_admin_cancellation_before_shipping_restores_stock_once(): void
+    {
+        $this->seedRoles();
+        $admin = $this->admin();
+        $customer = $this->customer();
+        $product = Product::factory()->create(['stock' => 0]);
+        $order = Order::factory()->create(['customer_id' => $customer->user_id, 'order_status' => 'paid']);
+        OrderItem::factory()->create([
+            'order_id' => $order->order_id,
+            'product_id' => $product->product_id,
+            'quantity' => 2,
+        ]);
+
+        $payload = ['status' => 'cancelled', 'note' => 'Cancel before shipping'];
+
+        $this->actingAs($admin, 'sanctum')->patchJson("/api/v1/orders/{$order->order_id}/status", $payload)->assertStatus(200);
+        $this->assertSame(2, $product->fresh()->stock);
+        $this->assertSame('cancelled', $order->fresh()->order_status);
+
+        $this->actingAs($admin, 'sanctum')->patchJson("/api/v1/orders/{$order->order_id}/status", $payload)->assertStatus(200);
+        $this->assertSame(2, $product->fresh()->stock);
     }
 
     public function test_admin_order_listing_filters_render(): void

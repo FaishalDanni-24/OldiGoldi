@@ -37,9 +37,12 @@ class CheckoutService
                 ]);
             }
 
-            // Resolve + lock products, verify stock, recompute subtotal server-side (IDR integer).
+            // Resolve + lock products, recompute valid items server-side; blocked items remain in cart.
             $subtotal = 0;
             $lines = [];
+            $warnings = [];
+            $includedCartItemIds = [];
+            $originalCartItemCount = $cart->items->count();
 
             foreach ($cart->items as $item) {
                 $product = Product::where('product_id', $item->product_id)
@@ -49,29 +52,32 @@ class CheckoutService
                 $quantity = (int) $item->quantity;
 
                 if ($product->product_status !== Product::STATUS_ACTIVE) {
-                    throw ValidationException::withMessages([
-                        'cart' => ["Product is not available: {$product->product_name}."],
-                    ]);
+                    $warnings[] = "Product is not available: {$product->product_name}.";
+
+                    continue;
                 }
 
                 if ($quantity < 1) {
+                    $warnings[] = "Invalid quantity for {$product->product_name}.";
+
                     continue;
                 }
 
                 if ((int) $product->stock < $quantity) {
-                    throw ValidationException::withMessages([
-                        'cart' => ["Insufficient stock for {$product->product_name}."],
-                    ]);
+                    $warnings[] = "Insufficient stock for {$product->product_name}.";
+
+                    continue;
                 }
 
                 $unitPrice = (int) round((float) $product->price);
                 $subtotal += $unitPrice * $quantity;
 
                 $lines[] = ['product' => $product, 'quantity' => $quantity, 'unit_price' => $unitPrice];
+                $includedCartItemIds[] = $item->cart_item_id;
             }
 
             if ($lines === []) {
-                throw ValidationException::withMessages(['cart' => ['Cart is empty.']]);
+                throw ValidationException::withMessages(['cart' => $warnings !== [] ? $warnings : ['Cart is empty.']]);
             }
 
             $shippingCost = self::SANDBOX_SHIPPING_COST_IDR;
@@ -112,14 +118,23 @@ class CheckoutService
                 ]);
             }
 
-            // convert cart
-            $cart->cart_status = Cart::STATUS_CONVERTED;
-            $cart->save();
+            // Convert included items only; blocked + invalid items remain in an active cart.
+            if (count($includedCartItemIds) === $originalCartItemCount) {
+                $cart->cart_status = Cart::STATUS_CONVERTED;
+                $cart->save();
+            } else {
+                $cart->items()->whereIn('cart_item_id', $includedCartItemIds)->delete();
+                $cart->cart_status = Cart::STATUS_ACTIVE;
+                $cart->save();
+            }
 
             // create payment (DOKU) inside the order transaction
             $this->gateway->createTransaction($order);
 
-            return $order->fresh(['items', 'payment']);
+            $freshOrder = $order->fresh(['items', 'payment']);
+            $freshOrder->checkout_warnings = $warnings;
+
+            return $freshOrder;
         });
     }
 

@@ -17,6 +17,7 @@ class TrackingWebhookTest extends TestCase
     private function customer(): User
     {
         $role = Role::factory()->create(['role_name' => 'customer']);
+
         return User::factory()->create(['role_id' => $role->role_id, 'account_status' => 'active']);
     }
 
@@ -54,6 +55,45 @@ class TrackingWebhookTest extends TestCase
         $this->assertEquals('in_transit', $shipment->fresh()->shipment_status);
     }
 
+    public function test_webhook_converts_provider_timestamp_to_utc(): void
+    {
+        $shipment = Shipment::factory()->create([
+            'tracking_number' => 'TRK-UTC-1',
+            'shipment_status' => 'label_created',
+        ]);
+
+        $this->postJson('/api/v1/tracking/webhook/sandbox', [
+            'tracking_number' => 'TRK-UTC-1',
+            'status' => 'in_transit',
+            'event_id' => 'EVT-UTC-1',
+            'happened_at' => '2026-12-09T19:37:55+07:00',
+        ])->assertStatus(200);
+
+        $event = ShipmentTrackingEvent::where('shipment_id', $shipment->shipment_id)->firstOrFail();
+
+        $this->assertSame('2026-12-09T12:37:55+00:00', $event->happened_at->toIso8601String());
+    }
+
+    public function test_webhook_uses_biteship_updated_at_converted_to_utc(): void
+    {
+        $shipment = Shipment::factory()->create([
+            'tracking_number' => 'TRK-UPDATED-AT-1',
+            'shipment_status' => 'label_created',
+        ]);
+
+        $this->postJson('/api/v1/tracking/webhook/sandbox', [
+            'event' => 'order.status',
+            'tracking_number' => 'TRK-UPDATED-AT-1',
+            'status' => 'in_transit',
+            'event_id' => 'EVT-UPDATED-AT-1',
+            'updated_at' => '2026-12-09T19:37:55+07:00',
+        ])->assertStatus(200);
+
+        $event = ShipmentTrackingEvent::where('shipment_id', $shipment->shipment_id)->firstOrFail();
+
+        $this->assertSame('2026-12-09T12:37:55+00:00', $event->happened_at->toIso8601String());
+    }
+
     public function test_webhook_is_idempotent(): void
     {
         $shipment = Shipment::factory()->create([
@@ -80,7 +120,7 @@ class TrackingWebhookTest extends TestCase
     public function test_customer_can_list_tracking_events(): void
     {
         $user = $this->customer();
-        $order = \App\Models\Orders\Order::factory()->create(['customer_id' => $user->user_id]);
+        $order = Order::factory()->create(['customer_id' => $user->user_id]);
         $shipment = Shipment::factory()->create(['order_id' => $order->order_id]);
         ShipmentTrackingEvent::factory()->create(['shipment_id' => $shipment->shipment_id]);
 

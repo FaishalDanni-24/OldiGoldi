@@ -168,7 +168,7 @@ class UserFlowTest extends TestCase
         $this->getJson('/api/v1/admin/orders', $auth)->assertStatus(403);
 
         $user = User::where('email', 'flow@example.com')->firstOrFail();
-        $address = Address::factory()->create(['user_id' => $user->user_id]);
+        $address = Address::factory()->create(['user_id' => $user->user_id, 'postal_code' => '12440']);
 
         // --- Step 5: ordering flow ---
         // save to cart

@@ -10,6 +10,7 @@ use App\Models\Shipments\ShipmentTrackingEvent;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Biteship tracking / shipment client.
@@ -59,7 +60,7 @@ class TrackingService
         $originEmail = $cfg['origin']['contact_email'] ?: 'test@oldigoldi.test';
         $originOrg = $cfg['origin']['organization'] ?: 'OldiGoldi';
         $originAddress = $cfg['origin']['address'] ?: 'Jl. Test No. 1, Jakarta';
-        $originPostal = $cfg['origin']['postal_code'] ?: '10160';
+        $originPostal = $cfg['origin']['postal_code'] ?? null;
         $originLat = $cfg['origin']['latitude'] ?: '-6.200000';
         $originLng = $cfg['origin']['longitude'] ?: '106.816666';
 
@@ -67,7 +68,7 @@ class TrackingService
         $destName = $order?->recipient_name;
         $destPhone = $order?->recipient_phone;
         $destAddress = $order?->shipping_address_line;
-        $destPostal = $order?->shipping_postal_code ?: '10160';
+        $destPostal = $order?->shipping_postal_code;
         $destCity = $order?->shipping_city;
 
         // Items.
@@ -96,11 +97,11 @@ class TrackingService
             'origin_contact_phone' => $originPhone,
             'origin_contact_email' => $originEmail,
             'origin_address' => $originAddress,
-            'origin_postal_code' => $originPostal ? (int) $originPostal : null,
+            'origin_postal_code' => $originPostal,
             'destination_contact_name' => $destName,
             'destination_contact_phone' => $destPhone,
             'destination_address' => $destAddress,
-            'destination_postal_code' => $destPostal ? (int) $destPostal : null,
+            'destination_postal_code' => $destPostal,
             'courier_company' => $shipment->courier_code ?: null,
             'courier_type' => $options['courier_type'] ?? ($shipment->courier_code ? 'reg' : null),
             'courier_insurance' => $options['courier_insurance'] ?? null,
@@ -121,6 +122,21 @@ class TrackingService
         $body = array_filter($body, fn ($v) => $v !== null && $v !== []);
 
         if ($apiKey) {
+            $originPostalCode = trim((string) $originPostal);
+            $hasOriginCoordinate = $originLat && $originLng;
+
+            if (preg_match('/^\d{5}$/', $originPostalCode)) {
+                $body['origin_postal_code'] = (int) $originPostalCode;
+            } elseif ($hasOriginCoordinate) {
+                unset($body['origin_postal_code']);
+            } else {
+                throw ValidationException::withMessages([
+                    'origin_postal_code' => ['A valid 5-digit origin postal code or origin coordinate is required.'],
+                ]);
+            }
+
+            $body['destination_postal_code'] = $this->postalCode($destPostal, 'shipping_postal_code');
+
             try {
                 $http = Http::withHeaders([
                     'Authorization' => $apiKey,
@@ -137,7 +153,9 @@ class TrackingService
                     $shipment->provider_tracking_id = $data['courier']['tracking_id'] ?? $shipment->provider_tracking_id;
                     $shipment->tracking_number = $data['courier']['waybill_id'] ?? $shipment->tracking_number;
                     $shipment->courier_code = $data['courier']['company'] ?? $shipment->courier_code;
-                    $shipment->courier_name = $data['courier']['name'] ?? $shipment->courier_name;
+                    $shipment->courier_name = ! empty($data['courier']['name'])
+                        ? $data['courier']['name']
+                        : ($data['courier']['company'] ?? $shipment->courier_name);
                     $shipment->shipment_status = Shipment::mapBiteshipStatus($data['status'] ?? 'confirmed');
                     $shipment->shipped_at = $shipment->shipped_at ?? now();
                     if ($shipment->shipment_status === Shipment::STATUS_DELIVERED) {
@@ -150,6 +168,13 @@ class TrackingService
                 }
 
                 Log::warning('Biteship createOrder failed', ['status' => $response->status(), 'body' => $response->body()]);
+
+                if ((string) ($response->json('code') ?? '') === '40002020' || (int) ($response->json('code') ?? 0) === 40002020) {
+                    throw ValidationException::withMessages([
+                        'postal_code' => ['Biteship reports invalid or missing postal code. Check order shipping + Biteship origin postal + address match.'],
+                    ]);
+                }
+
                 throw new ExternalServiceException(
                     'Biteship',
                     $response->status(),
@@ -157,6 +182,9 @@ class TrackingService
                 );
             } catch (\Throwable $e) {
                 Log::error('Biteship createOrder exception', ['error' => $e->getMessage()]);
+                if ($e instanceof ValidationException) {
+                    throw $e;
+                }
                 if (! $e instanceof ExternalServiceException) {
                     throw new ExternalServiceException('Biteship', null, $e->getMessage(), $e);
                 }
@@ -170,6 +198,19 @@ class TrackingService
         $shipment->save();
 
         return true;
+    }
+
+    private function postalCode(mixed $value, string $field): int
+    {
+        $postalCode = trim((string) $value);
+
+        if (! preg_match('/^\d{5}$/', $postalCode)) {
+            throw ValidationException::withMessages([
+                $field => ['A valid 5-digit postal code is required.'],
+            ]);
+        }
+
+        return (int) $postalCode;
     }
 
     public function syncTracking(Shipment $shipment): int
@@ -197,9 +238,12 @@ class TrackingService
                     $history = $data['history'] ?? [];
                     foreach ($history as $ev) {
                         $status = Shipment::mapBiteshipStatus($ev['status'] ?? 'unknown');
+                        $happenedAt = isset($ev['updated_at'])
+                            ? Carbon::parse($ev['updated_at'])->utc()
+                            : now();
                         // Dedup by (shipment_id, happened_at, status).
                         $exists = $shipment->trackingEvents()
-                            ->where('happened_at', $ev['updated_at'] ?? null)
+                            ->where('happened_at', $happenedAt)
                             ->where('event_status', $status)
                             ->exists();
                         if ($exists) {
@@ -213,7 +257,7 @@ class TrackingService
                             'event_status' => $status,
                             'description' => $ev['note'] ?? null,
                             'location' => null,
-                            'happened_at' => isset($ev['updated_at']) ? Carbon::parse($ev['updated_at']) : now(),
+                            'happened_at' => $happenedAt,
                             'raw_payload' => $ev,
                         ]);
                         $added++;
@@ -314,6 +358,11 @@ class TrackingService
             }
             $shipment->save();
 
+            $eventTimestamp = $payload['happened_at'] ?? $payload['updated_at'] ?? null;
+            $happenedAt = $eventTimestamp !== null
+                ? Carbon::parse($eventTimestamp)->utc()
+                : now();
+
             ShipmentTrackingEvent::create([
                 'shipment_id' => $shipment->shipment_id,
                 'external_event_id' => $deliveryId ?? $payloadEventId,
@@ -321,7 +370,7 @@ class TrackingService
                 'event_status' => $payload['event_status'] ?? $newStatus,
                 'description' => $payload['description'] ?? null,
                 'location' => $payload['location'] ?? null,
-                'happened_at' => isset($payload['happened_at']) ? Carbon::parse($payload['happened_at']) : now(),
+                'happened_at' => $happenedAt,
                 'raw_payload' => $payload,
             ]);
 

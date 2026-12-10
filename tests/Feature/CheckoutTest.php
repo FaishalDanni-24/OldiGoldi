@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Carts\Cart;
+use App\Models\Carts\CartItem;
 use App\Models\Orders\Order;
+use App\Models\Orders\OrderItem;
 use App\Models\Products\Product;
 use App\Models\Users\Address;
 use App\Models\Users\Role;
@@ -81,6 +84,87 @@ class CheckoutTest extends TestCase
         ]);
     }
 
+    public function test_previously_checked_out_emptied_product_does_not_block_later_products_in_same_account(): void
+    {
+        $user = $this->customer();
+        $productA = Product::factory()->create(['product_status' => 'active', 'stock' => 1, 'price' => 100000]);
+        $productB = Product::factory()->create(['product_status' => 'active', 'stock' => 1, 'price' => 200000]);
+        $productC = Product::factory()->create(['product_status' => 'active', 'stock' => 1, 'price' => 300000]);
+        $address = Address::factory()->create(['user_id' => $user->user_id]);
+
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/cart/items', ['product_id' => $productA->product_id, 'quantity' => 1])->assertStatus(201);
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/checkout', ['address_id' => $address->address_id])->assertStatus(201);
+        $this->assertSame(0, $productA->fresh()->stock);
+
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/cart/items', ['product_id' => $productB->product_id, 'quantity' => 1])->assertStatus(201);
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/cart/items', ['product_id' => $productC->product_id, 'quantity' => 1])->assertStatus(201);
+        $checkout = $this->actingAs($user, 'sanctum')->postJson('/api/v1/checkout', ['address_id' => $address->address_id])->assertStatus(201);
+
+        $orderId = (int) $checkout->json('data.order_id');
+        $checkedOutProductIds = OrderItem::where('order_id', $orderId)->pluck('product_id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+        $expectedProductIds = collect([$productB->product_id, $productC->product_id])->map(fn ($id) => (int) $id)->sort()->values()->all();
+
+        $this->assertSame($expectedProductIds, $checkedOutProductIds);
+        $this->assertSame(0, $productA->fresh()->stock);
+        $this->assertSame(0, $productB->fresh()->stock);
+        $this->assertSame(0, $productC->fresh()->stock);
+    }
+
+    public function test_checkout_skips_blocked_items_and_checks_out_valid_products(): void
+    {
+        $user = $this->customer();
+        $insufficientProduct = Product::factory()->create(['product_status' => 'active', 'stock' => 1, 'price' => 100000]);
+        $inactiveProduct = Product::factory()->create(['product_status' => 'active', 'stock' => 1, 'price' => 200000]);
+        $validProduct = Product::factory()->create(['product_status' => 'active', 'stock' => 1, 'price' => 300000]);
+        $address = Address::factory()->create(['user_id' => $user->user_id]);
+
+        foreach ([$insufficientProduct, $inactiveProduct, $validProduct] as $product) {
+            $this->actingAs($user, 'sanctum')->postJson('/api/v1/cart/items', [
+                'product_id' => $product->product_id,
+                'quantity' => 1,
+            ])->assertStatus(201);
+        }
+
+        $insufficientProduct->update(['stock' => 0]);
+        $inactiveProduct->update(['product_status' => 'inactive']);
+
+        $response = $this->actingAs($user, 'sanctum')->postJson('/api/v1/checkout', [
+            'address_id' => $address->address_id,
+        ])->assertStatus(201);
+
+        $orderId = (int) $response->json('data.order_id');
+        $order = Order::with('items')->findOrFail($orderId);
+
+        $this->assertSame(300000, (int) round((float) $order->subtotal));
+        $this->assertSame(300000, (int) round((float) $order->total_amount));
+        $this->assertSame(0, (int) round((float) $order->shipping_cost));
+        $this->assertSame(0, (int) round((float) $order->discount_amount));
+        $this->assertSame(1, $order->items->count());
+        $this->assertSame($validProduct->product_id, $order->items->first()->product_id);
+        $this->assertSame($validProduct->product_id, OrderItem::where('order_id', $orderId)->value('product_id'));
+
+        $this->assertSame(0, $insufficientProduct->fresh()->stock);
+        $this->assertSame(1, $inactiveProduct->fresh()->stock); // inactive + not included; stock untouched
+        $this->assertSame(0, $validProduct->fresh()->stock);
+
+        $remainingProductIds = CartItem::where('cart_id', Cart::where('user_id', $user->user_id)->where('cart_status', 'active')->value('cart_id'))
+            ->pluck('product_id')
+            ->map(fn ($id) => (int) $id)
+            ->sort()
+            ->values()
+            ->all();
+
+        $this->assertSame(
+            collect([$insufficientProduct->product_id, $inactiveProduct->product_id])->map(fn ($id) => (int) $id)->sort()->values()->all(),
+            $remainingProductIds
+        );
+
+        $warnings = collect($response->json('warnings'));
+        $this->assertCount(2, $warnings);
+        $this->assertTrue($warnings->contains(fn ($warning) => str_contains($warning, 'Insufficient stock for '.$insufficientProduct->product_name)));
+        $this->assertTrue($warnings->contains(fn ($warning) => str_contains($warning, 'Product is not available: '.$inactiveProduct->product_name)));
+    }
+
     public function test_checkout_total_is_subtotal_with_zero_shipping_and_discount(): void
     {
         $user = $this->customer();
@@ -153,6 +237,66 @@ class CheckoutTest extends TestCase
             'payment_status' => 'pending',
         ]);
         $this->assertEquals(3, $product->fresh()->stock);
+    }
+
+    public function test_customer_cancellation_before_shipping_restores_stock_once(): void
+    {
+        $user = $this->customer();
+        $product = Product::factory()->create(['product_status' => 'active', 'stock' => 1, 'price' => 100000]);
+        $address = Address::factory()->create(['user_id' => $user->user_id]);
+
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/cart/items', [
+            'product_id' => $product->product_id,
+            'quantity' => 1,
+        ])->assertStatus(201);
+
+        $checkout = $this->actingAs($user, 'sanctum')->postJson('/api/v1/checkout', [
+            'address_id' => $address->address_id,
+        ])->assertStatus(201);
+
+        $orderId = (int) $checkout->json('data.order_id');
+        $this->assertSame(0, $product->fresh()->stock);
+
+        $this->actingAs($user, 'sanctum')->postJson("/api/v1/orders/{$orderId}/cancel")->assertStatus(200);
+        $this->assertSame(1, $product->fresh()->stock);
+
+        $this->actingAs($user, 'sanctum')->postJson("/api/v1/orders/{$orderId}/cancel")->assertStatus(422);
+        $this->assertSame(1, $product->fresh()->stock);
+    }
+
+    public function test_insufficient_stock_checkout_succeeds_after_cancellation_restores_stock(): void
+    {
+        $role = Role::factory()->create(['role_name' => 'customer']);
+        $customerA = User::factory()->create(['role_id' => $role->role_id, 'account_status' => 'active']);
+        $customerB = User::factory()->create(['role_id' => $role->role_id, 'account_status' => 'active']);
+        $product = Product::factory()->create(['product_status' => 'active', 'stock' => 1, 'price' => 100000]);
+        $addressA = Address::factory()->create(['user_id' => $customerA->user_id]);
+        $addressB = Address::factory()->create(['user_id' => $customerB->user_id]);
+
+        $this->actingAs($customerA, 'sanctum')->postJson('/api/v1/cart/items', [
+            'product_id' => $product->product_id,
+            'quantity' => 1,
+        ])->assertStatus(201);
+        $this->actingAs($customerB, 'sanctum')->postJson('/api/v1/cart/items', [
+            'product_id' => $product->product_id,
+            'quantity' => 1,
+        ])->assertStatus(201);
+
+        $checkoutA = $this->actingAs($customerA, 'sanctum')->postJson('/api/v1/checkout', [
+            'address_id' => $addressA->address_id,
+        ])->assertStatus(201);
+        $orderId = (int) $checkoutA->json('data.order_id');
+
+        $this->actingAs($customerB, 'sanctum')->postJson('/api/v1/checkout', [
+            'address_id' => $addressB->address_id,
+        ])->assertStatus(422);
+        $this->assertSame(0, $product->fresh()->stock);
+
+        $this->actingAs($customerA, 'sanctum')->postJson("/api/v1/orders/{$orderId}/cancel")->assertStatus(200);
+        $this->actingAs($customerB, 'sanctum')->postJson('/api/v1/checkout', [
+            'address_id' => $addressB->address_id,
+        ])->assertStatus(201);
+        $this->assertSame(0, $product->fresh()->stock);
     }
 
     public function test_customer_can_list_and_view_orders(): void

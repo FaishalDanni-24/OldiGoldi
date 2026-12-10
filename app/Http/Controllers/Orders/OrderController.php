@@ -9,6 +9,7 @@ use App\Http\Requests\Orders\CheckoutRequest;
 use App\Http\Requests\Orders\UpdateOrderStatusRequest;
 use App\Http\Resources\Orders\OrderResource;
 use App\Models\Orders\Order;
+use App\Services\CartService;
 use App\Services\CheckoutService;
 use App\Services\OrderStatusService;
 use Illuminate\Http\JsonResponse;
@@ -19,6 +20,7 @@ class OrderController extends Controller
     public function __construct(
         protected CheckoutService $checkout,
         protected OrderStatusService $statusService,
+        protected CartService $cartService,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -84,7 +86,7 @@ class OrderController extends Controller
     {
         $validated = $request->validated();
         $user = $request->user();
-        $cart = $user->cart;
+        $cart = $this->cartService->getOrCreateCart($user);
 
         if (! $cart || $cart->items()->count() === 0) {
             return response()->json(['message' => 'Cart is empty.'], 422);
@@ -102,7 +104,10 @@ class OrderController extends Controller
             return response()->json(['message' => $e->getMessage()], 502);
         }
 
-        return response()->json(['data' => new OrderResource($order)], 201);
+        return response()->json([
+            'data' => new OrderResource($order),
+            'warnings' => $order->checkout_warnings ?? [],
+        ], 201);
     }
 
     public function cancel(CancelOrderRequest $request, Order $order): JsonResponse
