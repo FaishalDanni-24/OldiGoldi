@@ -116,11 +116,17 @@
 
     function renderCheckout() {
         const items = cart.items || [];
-        const subtotal = items.reduce((sum, it) => sum + (Number(it.product?.price || 0) * Number(it.quantity || 0)), 0);
+        const checkoutItems = items.filter(function (it) {
+            const p = it.product || {};
+            const quantity = Number(it.quantity || 0);
+            return p.product_status === 'active' && Number(p.stock || 0) >= quantity && quantity >= 1;
+        });
+        const blockedItems = items.filter(it => !checkoutItems.includes(it));
+        const subtotal = checkoutItems.reduce((sum, it) => sum + (Number(it.product?.price || 0) * Number(it.quantity || 0)), 0);
         const shippingCost = 0;
         const discountAmount = 0;
         const grandTotal = Math.max(0, subtotal + shippingCost - discountAmount);
-        const units = items.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
+        const units = checkoutItems.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
 
         const hasAddress = addresses.length > 0;
         if (hasAddress) {
@@ -140,7 +146,7 @@
                 '</option>';
         }).join('');
 
-        const itemMarkup = items.map(function (it) {
+        const itemMarkup = checkoutItems.map(function (it) {
             const p = it.product || {};
             const imageUrl = productImage(p);
             const quantity = Number(it.quantity || 1);
@@ -200,6 +206,7 @@
                         <span class="co-tag">OLDI Checked</span>
                     </div>
                     ${itemMarkup}
+                    ${blockedItems.length ? '<p class="co-warn">Sebagian produk tidak dapat diproses + tetap di keranjang. Total hanya menghitung produk valid.</p>' : ''}
                 </section>
 
                 <section class="co-card co-ship">
@@ -410,6 +417,11 @@
 
                     if (!checkoutRes.ok) {
                         throw new Error(responseMessage(checkoutRes, 'Checkout gagal'));
+                    }
+
+                    const checkoutWarnings = (checkoutRes.data && checkoutRes.data.warnings) || [];
+                    if (checkoutWarnings.length && window.OG.dom && window.OG.dom.toast) {
+                        window.OG.dom.toast('Sebagian produk dilewati + tetap di keranjang. ' + checkoutWarnings.join(' '), 'error');
                     }
 
                     const order = checkoutRes.data.data;

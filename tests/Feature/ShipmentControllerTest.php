@@ -34,7 +34,7 @@ class ShipmentControllerTest extends TestCase
         $this->seedRoles();
         $this->fakeBiteship();
         $user = $this->customer();
-        $order = Order::factory()->create(['customer_id' => $user->user_id, 'order_status' => 'paid']);
+        $order = Order::factory()->create(['customer_id' => $user->user_id, 'order_status' => 'paid', 'shipping_postal_code' => '12440']);
         $otherOrder = Order::factory()->create(['customer_id' => $user->user_id, 'order_status' => 'paid']);
 
         Http::fake([
@@ -63,7 +63,18 @@ class ShipmentControllerTest extends TestCase
         $this->assertDatabaseMissing('shipments', ['order_id' => $otherOrder->order_id]);
         $this->assertDatabaseHas('orders', ['order_id' => $order->order_id, 'order_status' => 'shipped']);
 
-        Http::assertSent(fn ($request) => str_contains($request->url(), 'api.biteship.com/v1/orders'));
+        Http::assertSent(function ($request): bool {
+            if (! str_contains($request->url(), 'api.biteship.com/v1/orders')) {
+                return false;
+            }
+
+            $body = $request->data();
+
+            return ($body['courier_company'] ?? null) === 'jne'
+                && ($body['courier_type'] ?? null) === 'reg'
+                && ($body['destination_postal_code'] ?? null) === 12440
+                && ($body['destination_postal_code'] ?? null) !== 10160;
+        });
         Http::assertSentCount(1);
     }
 
@@ -72,7 +83,7 @@ class ShipmentControllerTest extends TestCase
         $this->seedRoles();
         $this->fakeBiteship();
         $user = $this->customer();
-        $order = Order::factory()->create(['customer_id' => $user->user_id, 'order_status' => 'processing']);
+        $order = Order::factory()->create(['customer_id' => $user->user_id, 'order_status' => 'processing', 'shipping_postal_code' => '12440']);
         Http::fake(['https://api.biteship.com/*' => Http::response(['id' => 'ord_1', 'status' => 'confirmed'], 200)]);
 
         $this->actingAs($user, 'sanctum')
@@ -112,18 +123,60 @@ class ShipmentControllerTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_invalid_shipping_postal_code_returns_422_without_provider_call_or_rollback_changes(): void
+    {
+        $this->seedRoles();
+        $this->fakeBiteship();
+        $user = $this->customer();
+        $order = Order::factory()->create(['customer_id' => $user->user_id, 'order_status' => 'paid', 'shipping_postal_code' => 'not-valid']);
+        Http::fake();
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson("/api/v1/orders/{$order->order_id}/shipment", ['courier_company' => 'jne', 'courier_type' => 'reg'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['shipping_postal_code']);
+
+        $this->assertDatabaseCount('shipments', 0);
+        $this->assertDatabaseHas('orders', ['order_id' => $order->order_id, 'order_status' => 'paid']);
+        Http::assertNothingSent();
+    }
+
     public function test_create_shipment_returns_502_and_rolls_back_when_biteship_fails(): void
     {
         $this->seedRoles();
         $this->fakeBiteship();
         $user = $this->customer();
-        $order = Order::factory()->create(['customer_id' => $user->user_id, 'order_status' => 'paid']);
+        $order = Order::factory()->create(['customer_id' => $user->user_id, 'order_status' => 'paid', 'shipping_postal_code' => '12440']);
 
         Http::fake(['https://api.biteship.com/*' => Http::response(['message' => 'boom'], 500)]);
 
         $this->actingAs($user, 'sanctum')
             ->postJson("/api/v1/orders/{$order->order_id}/shipment", ['courier_company' => 'jne', 'courier_type' => 'reg'])
             ->assertStatus(502);
+
+        $this->assertDatabaseCount('shipments', 0);
+        $this->assertDatabaseHas('orders', ['order_id' => $order->order_id, 'order_status' => 'paid']);
+    }
+
+    public function test_biteship_invalid_postal_code_returns_422_and_rolls_back(): void
+    {
+        $this->seedRoles();
+        $this->fakeBiteship();
+        $user = $this->customer();
+        $order = Order::factory()->create(['customer_id' => $user->user_id, 'order_status' => 'paid', 'shipping_postal_code' => '12440']);
+
+        Http::fake([
+            'https://api.biteship.com/*' => Http::response([
+                'success' => false,
+                'error' => 'Failed due to invalid or missing postal code.',
+                'code' => 40002020,
+            ], 400),
+        ]);
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson("/api/v1/orders/{$order->order_id}/shipment", ['courier_company' => 'jne', 'courier_type' => 'reg'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['postal_code']);
 
         $this->assertDatabaseCount('shipments', 0);
         $this->assertDatabaseHas('orders', ['order_id' => $order->order_id, 'order_status' => 'paid']);

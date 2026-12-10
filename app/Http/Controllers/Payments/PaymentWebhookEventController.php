@@ -8,13 +8,18 @@ use App\Http\Resources\Payments\PaymentWebhookEventResource;
 use App\Models\Orders\Order;
 use App\Models\Payments\Payment;
 use App\Models\Payments\PaymentWebhookEvent;
+use App\Services\OrderStatusService;
 use App\Services\PaymentGatewayService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PaymentWebhookEventController extends Controller
 {
-    public function __construct(protected PaymentGatewayService $gateway) {}
+    public function __construct(
+        protected PaymentGatewayService $gateway,
+        protected OrderStatusService $orderStatusService,
+    ) {}
 
     public function store(Request $request, string $provider = 'doku'): JsonResponse
     {
@@ -69,15 +74,40 @@ class PaymentWebhookEventController extends Controller
             $status = $payload['transaction']['status'] ?? $payload['status'] ?? $payload['payment_status'] ?? null;
             if ($payment && $status) {
                 if (in_array(strtoupper((string) $status), ['SUCCESS', 'PAID', 'SETTLEMENT'], true)) {
-                    $payment->markPaid($payload['transaction']['original_request_id'] ?? null);
-                    $payment->order?->update(['order_status' => Order::STATUS_PAID]);
-                    event(new PaymentSucceeded($payment->fresh()));
+                    DB::transaction(function () use ($payment, $payload): void {
+                        $order = Order::query()->whereKey($payment->order_id)->lockForUpdate()->first();
+
+                        if ($order?->order_status === Order::STATUS_CANCELLED) {
+                            return;
+                        }
+
+                        $paymentMethod = $payload['acquirer']['id']
+                            ?? $payload['channel']['id']
+                            ?? $payload['service']['id']
+                            ?? null;
+                        if (! empty($paymentMethod)) {
+                            $payment->payment_method = $paymentMethod;
+                        }
+
+                        $payment->markPaid($payload['transaction']['original_request_id'] ?? null);
+
+                        if ($order && $order->order_status !== Order::STATUS_PAID) {
+                            $this->orderStatusService->transition($order, Order::STATUS_PAID, null, 'Payment succeeded.');
+                        }
+
+                        event(new PaymentSucceeded($payment->fresh()));
+                    });
                 } elseif (in_array(strtoupper((string) $status), ['FAILED', 'DENY', 'CANCEL'], true)) {
                     $payment->payment_status = Payment::STATUS_FAILED;
                     $payment->save();
                 } elseif (strtoupper((string) $status) === 'EXPIRED') {
                     $payment->payment_status = Payment::STATUS_EXPIRED;
                     $payment->save();
+
+                    $order = Order::query()->whereKey($payment->order_id)->first();
+                    if ($order && $order->order_status === Order::STATUS_PENDING_PAYMENT) {
+                        $this->orderStatusService->transition($order, Order::STATUS_CANCELLED, null, 'Payment expired.');
+                    }
                 } elseif (strtoupper((string) $status) === 'REFUNDED') {
                     $payment->payment_status = Payment::STATUS_REFUNDED;
                     $payment->save();
